@@ -20,6 +20,23 @@ class KalixRentalFlowTest extends TestCase
     {
         parent::setUp();
         $this->seed();
+
+        Vehicle::create([
+            'name' => 'Toyota Innova 2.8 E',
+            'slug' => 'toyota-innova-28-e',
+            'brand' => 'Toyota',
+            'model' => 'Innova',
+            'year' => 2024,
+            'plate_number' => 'KLX-1001',
+            'category' => 'MPV',
+            'transmission' => 'Automatic',
+            'seats' => 7,
+            'fuel_type' => 'Diesel',
+            'daily_rate' => 3500.00,
+            'status' => 'available',
+            'is_featured' => true,
+            'description' => 'Spacious 7-seater diesel MPV.',
+        ]);
     }
 
     public function test_public_pages_render_successfully(): void
