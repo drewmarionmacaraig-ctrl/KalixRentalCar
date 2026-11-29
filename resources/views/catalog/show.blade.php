@@ -131,15 +131,28 @@
                         @if($addons->isNotEmpty())
                             <div>
                                 <label class="block text-xs font-semibold text-gray-700 mb-2">Optional Add-ons</label>
-                                <div class="space-y-2 max-h-48 overflow-y-auto pr-1">
+                                <div class="space-y-2 max-h-64 overflow-y-auto pr-1">
                                     @foreach($addons as $addon)
-                                        <label class="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-gray-200 hover:border-gray-300 cursor-pointer text-xs">
-                                            <span class="flex items-center gap-2.5">
-                                                <input type="checkbox" name="addons[]" value="{{ $addon->id }}" x-model="selectedAddons" class="rounded border-gray-300 text-red-600 focus:ring-red-600">
-                                                <span class="font-semibold text-gray-900">{{ $addon->name }}</span>
-                                            </span>
-                                            <span class="font-bold text-gray-700 shrink-0">{{ $addon->formatted_price }}</span>
-                                        </label>
+                                        <div x-data="{ openInfo: false }" class="rounded-xl border {{ $addon->is_insurance ? 'border-blue-200 bg-blue-50/40' : 'border-gray-200 hover:border-gray-300' }} p-2.5 text-xs">
+                                            <label class="flex items-center justify-between gap-3 cursor-pointer">
+                                                <span class="flex items-center gap-2.5">
+                                                    <input type="checkbox" name="addons[]" value="{{ $addon->id }}" x-model="selectedAddons" class="rounded border-gray-300 text-red-600 focus:ring-red-600">
+                                                    <span class="font-semibold text-gray-900">{{ $addon->name }}</span>
+                                                    @if($addon->is_insurance)
+                                                        <span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 text-[10px] font-bold">Protection</span>
+                                                    @endif
+                                                </span>
+                                                <span class="font-bold {{ $addon->is_insurance ? 'text-blue-700' : 'text-gray-700' }} shrink-0">{{ $addon->formatted_price }}</span>
+                                            </label>
+                                            @if($addon->description)
+                                                <div class="mt-1.5 pl-6">
+                                                    <button type="button" @click="openInfo = !openInfo" class="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer">
+                                                        <span x-text="openInfo ? 'Hide details' : '{{ $addon->is_insurance ? 'What does this insurance cover?' : 'View details' }}'"></span>
+                                                    </button>
+                                                    <div x-show="openInfo" class="mt-1.5 text-[11px] text-gray-600 leading-relaxed whitespace-pre-line bg-white/80 rounded-lg p-2 border border-gray-200">{{ $addon->description }}</div>
+                                                </div>
+                                            @endif
+                                        </div>
                                     @endforeach
                                 </div>
                             </div>

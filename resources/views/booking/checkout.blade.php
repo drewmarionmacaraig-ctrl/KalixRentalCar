@@ -187,20 +187,33 @@
                     @if($addons->isNotEmpty())
                         <div class="bg-white rounded-2xl border border-gray-200 p-6 space-y-4">
                             <h2 class="text-base font-bold text-gray-950">Add-ons</h2>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div class="grid grid-cols-1 gap-3">
                                 @foreach($addons as $addon)
-                                    <label class="flex items-start justify-between gap-3 p-3 rounded-xl border border-gray-200 hover:border-gray-300 cursor-pointer">
-                                        <span class="flex items-start gap-2.5">
-                                            <input type="checkbox" name="addons[]" value="{{ $addon->id }}" x-model="selectedAddons" class="mt-0.5 rounded border-gray-300 text-red-600 focus:ring-red-600">
-                                            <span>
-                                                <span class="block text-sm font-semibold text-gray-900">{{ $addon->name }}</span>
-                                                @if($addon->description)
-                                                    <span class="block text-xs text-gray-500 mt-0.5">{{ $addon->description }}</span>
-                                                @endif
+                                    <div x-data="{ openDetails: {{ $addon->is_insurance ? 'true' : 'false' }} }"
+                                         class="rounded-xl border {{ $addon->is_insurance ? 'border-blue-200 bg-blue-50/30' : 'border-gray-200 hover:border-gray-300' }} p-3.5">
+                                        <label class="flex items-start justify-between gap-3 cursor-pointer">
+                                            <span class="flex items-start gap-2.5">
+                                                <input type="checkbox" name="addons[]" value="{{ $addon->id }}" x-model="selectedAddons" class="mt-0.5 rounded border-gray-300 text-red-600 focus:ring-red-600">
+                                                <span>
+                                                    <span class="inline-flex items-center gap-2 flex-wrap">
+                                                        <span class="text-sm font-semibold text-gray-900">{{ $addon->name }}</span>
+                                                        @if($addon->is_insurance)
+                                                            <span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-[10px] font-bold">Optional Protection</span>
+                                                        @endif
+                                                    </span>
+                                                </span>
                                             </span>
-                                        </span>
-                                        <span class="text-xs font-bold text-red-600 shrink-0">{{ $addon->formatted_price }}</span>
-                                    </label>
+                                            <span class="text-xs font-bold text-red-600 shrink-0">{{ $addon->formatted_price }}</span>
+                                        </label>
+                                        @if($addon->description)
+                                            <div class="mt-2 pl-6">
+                                                <button type="button" @click="openDetails = !openDetails" class="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer">
+                                                    <span x-text="openDetails ? 'Hide details' : '{{ $addon->is_insurance ? 'What Does Our Premium Insurance Cover?' : 'View details' }}'"></span>
+                                                </button>
+                                                <div x-show="openDetails" class="mt-1.5 text-xs text-gray-600 leading-relaxed whitespace-pre-line bg-white rounded-lg p-3 border border-gray-200">{{ $addon->description }}</div>
+                                            </div>
+                                        @endif
+                                    </div>
                                 @endforeach
                             </div>
                         </div>

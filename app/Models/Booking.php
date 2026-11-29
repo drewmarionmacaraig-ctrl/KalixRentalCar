@@ -104,6 +104,11 @@ class Booking extends Model
         return $this->hasMany(BookingExtension::class)->latest();
     }
 
+    public function hasPremiumInsurance(): bool
+    {
+        return $this->addons->contains('is_insurance_snapshot', true);
+    }
+
     public function getAmountDueNowAttribute(): float
     {
         return $this->payment_option === 'full'

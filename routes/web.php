@@ -57,7 +57,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('inquiries', [AdminInquiryController::class, 'index'])->name('inquiries.index');
         Route::put('inquiries/{inquiry}', [AdminInquiryController::class, 'update'])->name('inquiries.update');
 
-        Route::resource('addons', AdminAddonController::class)->except(['show', 'destroy']);
+        Route::resource('addons', AdminAddonController::class)->except(['show']);
         Route::post('addons/{addon}/toggle', [AdminAddonController::class, 'toggle'])->name('addons.toggle');
 
         Route::get('payment-settings', [AdminPaymentSettingController::class, 'edit'])->name('payment-settings.edit');

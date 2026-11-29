@@ -39,6 +39,12 @@
                                 <div><span class="text-gray-500">Return Location:</span> <strong>{{ $booking->return_location }}</strong></div>
                                 <div><span class="text-gray-500">Route / Intended Use:</span> <strong>{{ $booking->route_intended_use ?? 'Palawan' }}</strong></div>
                                 <div><span class="text-gray-500">Total Rental Rate:</span> <strong>₱{{ number_format((float) $booking->total_amount, 2) }}</strong></div>
+                                @if($booking->addons->isNotEmpty())
+                                    <div class="sm:col-span-2">
+                                        <span class="text-gray-500">Selected Add-ons:</span>
+                                        <strong>{{ $booking->addons->map(fn ($a) => $a->name_snapshot . ' (₱' . number_format((float) $a->subtotal, 2) . ')')->implode(', ') }}</strong>
+                                    </div>
+                                @endif
                             </div>
                         </div>
 
@@ -100,9 +106,13 @@
                             <p>Changes to dates, vehicle/unit, pickup location, or rental duration are subject to availability and KLX approval. The non-refundable down payment applies under booking terms communicated to the Renter.</p>
                         </div>
 
-                        <div class="border-t border-red-200 pt-3 bg-red-50/50 p-3 rounded-lg">
-                            <h3 class="font-bold text-red-700 mb-1">DAMAGE, REPAIR COST &amp; DAILY RENTAL CHARGE</h3>
-                            <p>If damage results from the renter's negligence, misuse, reckless driving, unauthorized use, or breach of this agreement, the renter must pay the actual repair or replacement cost and reasonable related towing, parts, labor, assessment, and repair costs. The renter must also pay the agreed daily rental rate for each day the vehicle is unavailable for rent during repairs, subject to applicable law.</p>
+                        <div class="border-t border-red-200 pt-3 bg-red-50/50 p-3 rounded-lg space-y-2">
+                            <h3 class="font-bold text-red-700">DAMAGE, REPAIR COST &amp; DAILY RENTAL CHARGE</h3>
+                            @if($booking->hasPremiumInsurance())
+                                <p><strong>Optional Premium Insurance Selected:</strong> This booking includes Premium Insurance providing accident coverage of up to <strong>₱200,000</strong>, subject to the policy's terms and conditions and vehicle passenger capacity. The participation fee and applicable deductibles remain the renter's responsibility. If the vehicle is unable to operate and remains unused due to a covered accident, <strong>20% of the daily rental rate</strong> will be charged for each affected day. Damage resulting from negligence, misuse, reckless driving, unauthorized use, DUI, or breach of this agreement remains subject to actual repair/replacement costs and standard rental charges under applicable law.</p>
+                            @else
+                                <p>If damage results from the renter's negligence, misuse, reckless driving, unauthorized use, or breach of this agreement, the renter must pay the actual repair or replacement cost and reasonable related towing, parts, labor, assessment, and repair costs. The renter must also pay the agreed daily rental rate for each day the vehicle is unavailable for rent during repairs, subject to applicable law.</p>
+                            @endif
                         </div>
                     </div>
 

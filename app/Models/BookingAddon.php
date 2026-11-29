@@ -15,12 +15,14 @@ class BookingAddon extends Model
         'addon_id',
         'name_snapshot',
         'pricing_type_snapshot',
+        'is_insurance_snapshot',
         'unit_price_snapshot',
         'days',
         'subtotal',
     ];
 
     protected $casts = [
+        'is_insurance_snapshot' => 'boolean',
         'unit_price_snapshot' => 'decimal:2',
         'subtotal' => 'decimal:2',
     ];

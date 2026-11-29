@@ -23,7 +23,11 @@ class BookingController extends Controller
 {
     public function checkout(Request $request, Vehicle $vehicle, PricingService $pricingService): View
     {
-        $addons = Addon::active()->orderBy('name')->get();
+        $addons = Addon::active()
+            ->forVehicle($vehicle)
+            ->orderByDesc('is_insurance')
+            ->orderBy('name')
+            ->get();
         $settings = PaymentSetting::current();
         $paymentMethods = PaymentMethod::enabled()->orderBy('sort_order')->orderBy('id')->get();
 
@@ -100,7 +104,7 @@ class BookingController extends Controller
         $return = Carbon::parse($validated['return_datetime']);
 
         $selectedAddons = ! empty($validated['addons'])
-            ? Addon::whereIn('id', $validated['addons'])->where('is_active', true)->get()
+            ? Addon::whereIn('id', $validated['addons'])->active()->forVehicle($vehicle)->get()
             : collect();
 
         $settings = PaymentSetting::current();
@@ -162,6 +166,7 @@ class BookingController extends Controller
                     'addon_id' => $line['addon']->id,
                     'name_snapshot' => $line['name_snapshot'],
                     'pricing_type_snapshot' => $line['pricing_type_snapshot'],
+                    'is_insurance_snapshot' => $line['is_insurance_snapshot'],
                     'unit_price_snapshot' => $line['unit_price_snapshot'],
                     'days' => $line['days'],
                     'subtotal' => $line['subtotal'],

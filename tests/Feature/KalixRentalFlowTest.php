@@ -239,4 +239,101 @@ class KalixRentalFlowTest extends TestCase
             'transmission' => 'CVT',
         ]);
     }
+
+    public function test_vehicle_specific_addons_and_premium_insurance_contract_flow(): void
+    {
+        Storage::fake('public');
+
+        $admin = User::where('email', 'admin@kalixrental.ph')->firstOrFail();
+        $innova = Vehicle::where('name', 'Toyota Innova 2.8 E')->firstOrFail();
+        $wigo = Vehicle::create([
+            'name' => 'Toyota Wigo',
+            'slug' => 'toyota-wigo',
+            'brand' => 'Toyota',
+            'model' => 'Wigo',
+            'year' => 2025,
+            'category' => 'Hatchback',
+            'transmission' => 'Automatic',
+            'seats' => 5,
+            'fuel_type' => 'Gasoline',
+            'daily_rate' => 1500,
+            'status' => 'available',
+        ]);
+
+        // Admin creates Wigo-specific Premium Insurance (₱500/day)
+        $this->actingAs($admin)->post(route('admin.addons.store'), [
+            'vehicle_id' => $wigo->id,
+            'name' => 'Wigo Premium Insurance',
+            'description' => 'Up to ₱200,000 coverage. 20% daily downtime rate.',
+            'pricing_type' => 'per_day',
+            'price' => 500,
+            'is_insurance' => '1',
+            'is_active' => '1',
+        ])->assertRedirect(route('admin.addons.index'));
+
+        $wigoInsurance = Addon::where('name', 'Wigo Premium Insurance')->firstOrFail();
+
+        // Visible on Wigo detail & checkout, NOT visible on Innova
+        $this->get(route('catalog.show', $wigo))->assertOk()->assertSee('Wigo Premium Insurance');
+        $this->get(route('catalog.show', $innova))->assertOk()->assertDontSee('Wigo Premium Insurance');
+
+        // Booking Wigo with Wigo Premium Insurance applies ₱500/day & 20% contract clause
+        $pickup = now()->addDays(14)->setTime(9, 0)->format('Y-m-d\TH:i');
+        $return = now()->addDays(16)->setTime(9, 0)->format('Y-m-d\TH:i');
+
+        $this->post(route('booking.checkout.store', $wigo), [
+            'renter_name' => 'Maria Client',
+            'contact_no' => '0917-999-8888',
+            'drivers_license_no' => 'DL-9988',
+            'drivers_license_image' => UploadedFile::fake()->image('dl.jpg'),
+            'government_id_no' => 'ID-9988',
+            'government_id_image' => UploadedFile::fake()->image('id.jpg'),
+            'pickup_datetime' => $pickup,
+            'return_datetime' => $return,
+            'pickup_location' => 'PPS',
+            'return_location' => 'PPS',
+            'addons' => [$wigoInsurance->id],
+            'payment_option' => 'down_payment',
+            'payment_method' => 'gcash',
+        ]);
+
+        $booking = Booking::where('renter_name', 'Maria Client')->firstOrFail();
+        $this->assertEquals(1000.00, (float) $booking->addons_amount);
+        $this->assertTrue($booking->hasPremiumInsurance());
+
+        // Contract page & PDF include the 20% downtime insurance clause
+        $this->get(route('booking.contract', $booking))
+            ->assertOk()
+            ->assertSee('20% of the daily rental rate')
+            ->assertSee('₱200,000');
+
+        $this->get(route('booking.contract.pdf', $booking))->assertOk();
+
+        // Trying to attach Wigo's insurance to Innova is ignored by server-side scoping
+        $this->post(route('booking.checkout.store', $innova), [
+            'renter_name' => 'Cross Check',
+            'contact_no' => '0917-000-0000',
+            'drivers_license_no' => 'DL-000',
+            'drivers_license_image' => UploadedFile::fake()->image('dl2.jpg'),
+            'government_id_no' => 'ID-000',
+            'government_id_image' => UploadedFile::fake()->image('id2.jpg'),
+            'pickup_datetime' => $pickup,
+            'return_datetime' => $return,
+            'pickup_location' => 'PPS',
+            'return_location' => 'PPS',
+            'addons' => [$wigoInsurance->id],
+            'payment_option' => 'down_payment',
+            'payment_method' => 'gcash',
+        ]);
+
+        $crossBooking = Booking::where('renter_name', 'Cross Check')->firstOrFail();
+        $this->assertEquals(0.0, (float) $crossBooking->addons_amount);
+        $this->assertFalse($crossBooking->hasPremiumInsurance());
+
+        // Admin can delete add-on without breaking existing bookings
+        $this->actingAs($admin)->delete(route('admin.addons.destroy', $wigoInsurance))
+            ->assertRedirect(route('admin.addons.index'));
+        $this->assertDatabaseMissing('addons', ['id' => $wigoInsurance->id]);
+        $this->assertTrue($booking->fresh()->hasPremiumInsurance());
+    }
 }

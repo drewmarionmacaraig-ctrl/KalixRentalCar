@@ -50,6 +50,7 @@ class PricingService
                 'addon' => $addon,
                 'name_snapshot' => $addon->name,
                 'pricing_type_snapshot' => $addon->pricing_type,
+                'is_insurance_snapshot' => (bool) $addon->is_insurance,
                 'unit_price_snapshot' => $unitPrice,
                 'days' => $addon->pricing_type === 'per_day' ? $days : 1,
                 'subtotal' => $subtotal,

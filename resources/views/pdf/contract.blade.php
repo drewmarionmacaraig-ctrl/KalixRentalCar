@@ -200,9 +200,17 @@
             </td>
             <td>
                 <div class="field-label">Total Rental Rate ({{ $booking->total_days }} day/s)</div>
-                <div class="field-value">PHP {{ number_format((float) $booking->total_amount, 2) }}</div>
+                <div class="field-value">PHP {{ number_format((float) $booking->total_amount, 2) }}@if($booking->hasPremiumInsurance()) (incl. Premium Insurance)@endif</div>
             </td>
         </tr>
+        @if($booking->addons->isNotEmpty())
+        <tr>
+            <td colspan="2">
+                <div class="field-label">Selected Add-ons</div>
+                <div class="field-value">{{ $booking->addons->map(fn ($a) => $a->name_snapshot . ' (PHP ' . number_format((float) $a->subtotal, 2) . ')')->implode(', ') }}</div>
+            </td>
+        </tr>
+        @endif
     </table>
 
     <div class="section-title">2. PAYMENT &amp; RESERVATION</div>
@@ -345,9 +353,15 @@
 
     <div class="damage-box">
         <div class="section-title" style="margin-top: 0;">DAMAGE, REPAIR COST &amp; DAILY RENTAL CHARGE</div>
-        <p style="font-size: 8.5pt; margin: 2px 0 8px 0;">
-            If damage results from the renter's negligence, misuse, reckless driving, unauthorized use, or breach of this agreement, the renter must pay the actual repair or replacement cost and reasonable related towing, parts, labor, assessment, and repair costs. The renter must also pay the agreed daily rental rate for each day the vehicle is unavailable for rent during repairs, subject to applicable law. This clause forms part of this agreement. By signing below, the renter acknowledges and agrees to this term.
-        </p>
+        @if($booking->hasPremiumInsurance())
+            <p style="font-size: 8.2pt; margin: 2px 0 8px 0;">
+                <strong>Optional Premium Insurance Selected (Up to PHP 200,000 Coverage):</strong> This rental includes optional Premium Insurance providing up to PHP 200,000 in accident coverage (depending on vehicle passenger capacity and policy terms). Participation fees and applicable deductibles remain the renter's responsibility. If the vehicle is unable to operate due to a covered accident, <strong>20% of the daily rental rate</strong> will be charged for each affected day. Any damage from negligence, misuse, reckless driving, unauthorized use, or breach of this agreement remains subject to full repair/replacement costs and applicable daily charges. By signing below, the renter acknowledges and agrees to this term.
+            </p>
+        @else
+            <p style="font-size: 8.5pt; margin: 2px 0 8px 0;">
+                If damage results from the renter's negligence, misuse, reckless driving, unauthorized use, or breach of this agreement, the renter must pay the actual repair or replacement cost and reasonable related towing, parts, labor, assessment, and repair costs. The renter must also pay the agreed daily rental rate for each day the vehicle is unavailable for rent during repairs, subject to applicable law. This clause forms part of this agreement. By signing below, the renter acknowledges and agrees to this term.
+            </p>
+        @endif
         <table class="sigs" style="margin-top: 6px;">
             <tr>
                 <td>

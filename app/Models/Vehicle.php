@@ -50,6 +50,11 @@ class Vehicle extends Model
         return $this->hasMany(Inquiry::class);
     }
 
+    public function addons(): HasMany
+    {
+        return $this->hasMany(Addon::class);
+    }
+
     public function getImageUrlAttribute(): string
     {
         if ($this->primary_image_path) {

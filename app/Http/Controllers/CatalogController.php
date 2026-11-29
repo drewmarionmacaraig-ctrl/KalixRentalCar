@@ -77,7 +77,11 @@ class CatalogController extends Controller
     public function show(Request $request, Vehicle $vehicle): View
     {
         $vehicle->load('images');
-        $addons = Addon::active()->orderBy('name')->get();
+        $addons = Addon::active()
+            ->forVehicle($vehicle)
+            ->orderByDesc('is_insurance')
+            ->orderBy('name')
+            ->get();
         $paymentSettings = PaymentSetting::current();
 
         return view('catalog.show', [
