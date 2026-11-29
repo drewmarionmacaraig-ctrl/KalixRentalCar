@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Booking;
 use App\Models\Vehicle;
 use App\Models\VehicleImage;
 use Illuminate\Http\RedirectResponse;
@@ -102,9 +103,13 @@ class VehicleController extends Controller
 
     public function destroy(Vehicle $vehicle): RedirectResponse
     {
-        if ($vehicle->bookings()->exists()) {
+        $activeCodes = $vehicle->bookings()
+            ->whereIn('status', Booking::BLOCKING_STATUSES)
+            ->pluck('booking_code');
+
+        if ($activeCodes->isNotEmpty()) {
             return back()->withErrors([
-                'vehicle' => 'Cannot delete a vehicle with existing bookings. Set its status to Maintenance instead.',
+                'vehicle' => "Cannot delete {$vehicle->name} because it has active booking(s): " . $activeCodes->implode(', ') . '. Cancel or complete them first, or set the vehicle status to Maintenance.',
             ]);
         }
 

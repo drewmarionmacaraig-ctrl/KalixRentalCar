@@ -190,5 +190,14 @@ class KalixRentalFlowTest extends TestCase
             'new_return_datetime' => now()->addDays(24)->setTime(9, 0)->format('Y-m-d\TH:i'),
             'rate_per_day' => 3000,
         ])->assertSessionHasErrors('conflict');
+
+        // Vehicle with active booking cannot be deleted; once completed/cancelled it can
+        $this->delete(route('admin.vehicles.destroy', $vehicle))
+            ->assertSessionHasErrors('vehicle');
+
+        Booking::where('vehicle_id', $vehicle->id)->update(['status' => 'completed']);
+        $this->delete(route('admin.vehicles.destroy', $vehicle))
+            ->assertRedirect(route('admin.vehicles.index'));
+        $this->assertDatabaseMissing('vehicles', ['id' => $vehicle->id]);
     }
 }
