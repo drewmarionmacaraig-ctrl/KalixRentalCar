@@ -108,11 +108,8 @@ class DatabaseSeeder extends Seeder
         }
         $createdAddons = Addon::orderBy('id')->get();
 
-        $vehiclesSeeded = false;
-
         // Vehicles (only seed if empty)
         if (Vehicle::count() === 0) {
-            $vehiclesSeeded = true;
             $vehicles = [
                 [
                     'name' => 'Toyota Innova 2.8 E',
@@ -213,8 +210,8 @@ class DatabaseSeeder extends Seeder
         }
         $createdVehicles = Vehicle::orderBy('id')->get();
 
-        // Sample bookings only on initial fresh seed
-        if ($vehiclesSeeded && Booking::count() === 0 && $createdVehicles->count() >= 4 && $createdAddons->count() >= 2) {
+        // Sample bookings if none exist
+        if (Booking::count() === 0) {
             $fortuner = $createdVehicles[3];
             $innova = $createdVehicles[0];
             $vios = $createdVehicles[1];
@@ -360,8 +357,8 @@ class DatabaseSeeder extends Seeder
             ]);
         }
 
-        // Sample inquiries only on initial fresh seed
-        if ($vehiclesSeeded && Inquiry::count() === 0 && $createdVehicles->count() >= 5) {
+        // Sample inquiries
+        if (Inquiry::count() === 0) {
             Inquiry::create([
                 'name' => 'Angela Reyes',
                 'contact_no' => '0917-882-3310',

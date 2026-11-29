@@ -31,7 +31,7 @@
                     <div><span class="text-gray-400 block">Contact No.</span><strong class="text-gray-950 text-sm">{{ $booking->contact_no }}</strong></div>
                     <div><span class="text-gray-400 block">Driver's License</span><strong class="text-gray-950">{{ $booking->drivers_license_no }}</strong></div>
                     <div><span class="text-gray-400 block">Government ID</span><strong class="text-gray-950">{{ $booking->government_id_no }}</strong></div>
-                    <div><span class="text-gray-400 block">Vehicle</span><strong class="text-gray-950">{{ $booking->vehicle->name }} ({{ $booking->vehicle->plate_number }})</strong></div>
+                    <div><span class="text-gray-400 block">Vehicle</span><strong class="text-gray-950">{{ $booking->vehicle->name }}@if($booking->vehicle->plate_number) ({{ $booking->vehicle->plate_number }})@endif</strong></div>
                     <div><span class="text-gray-400 block">Route / Intended Use</span><strong class="text-gray-950">{{ $booking->route_intended_use ?? 'Palawan' }}</strong></div>
                     <div><span class="text-gray-400 block">Pickup</span><strong class="text-gray-950">{{ $booking->pickup_datetime->format('M d, Y g:i A') }}</strong><div class="text-gray-500">{{ $booking->pickup_location }}</div></div>
                     <div><span class="text-gray-400 block">Return</span><strong class="text-gray-950">{{ $booking->return_datetime->format('M d, Y g:i A') }}</strong><div class="text-gray-500">{{ $booking->return_location }}</div></div>

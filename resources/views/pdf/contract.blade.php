@@ -170,7 +170,7 @@
             </td>
             <td>
                 <div class="field-label">Plate / Conduction No.</div>
-                <div class="field-value">{{ $booking->vehicle->plate_number }}</div>
+                <div class="field-value">{{ $booking->vehicle->plate_number ?: 'N/A' }}</div>
             </td>
         </tr>
         <tr>

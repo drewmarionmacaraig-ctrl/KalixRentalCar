@@ -25,8 +25,8 @@
                     <input type="text" name="model" value="{{ old('model', $vehicle->model) }}" required class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-600 focus:ring-red-600">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-gray-700 mb-1">Plate / Conduction No. *</label>
-                    <input type="text" name="plate_number" value="{{ old('plate_number', $vehicle->plate_number) }}" required class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-600 focus:ring-red-600">
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Plate / Conduction No. (Optional)</label>
+                    <input type="text" name="plate_number" value="{{ old('plate_number', $vehicle->plate_number) }}" placeholder="Leave blank if pending" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-600 focus:ring-red-600">
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-gray-700 mb-1">Year *</label>

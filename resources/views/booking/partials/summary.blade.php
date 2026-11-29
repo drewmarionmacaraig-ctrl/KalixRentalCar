@@ -5,7 +5,7 @@
         <img src="{{ $booking->vehicle->image_url }}" alt="{{ $booking->vehicle->name }}" class="w-16 h-12 rounded-lg object-cover bg-gray-100 shrink-0">
         <div>
             <div class="font-bold text-gray-950 text-sm">{{ $booking->vehicle->name }}</div>
-            <div class="text-xs text-gray-500">{{ $booking->vehicle->plate_number }} &bull; {{ $booking->vehicle->transmission }}</div>
+            <div class="text-xs text-gray-500">@if($booking->vehicle->plate_number){{ $booking->vehicle->plate_number }} &bull; @endif{{ $booking->vehicle->transmission }}</div>
         </div>
     </div>
 

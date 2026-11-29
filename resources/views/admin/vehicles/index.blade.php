@@ -48,7 +48,7 @@
                                     </div>
                                 </div>
                             </td>
-                            <td class="px-5 py-3 font-semibold">{{ $v->plate_number }}</td>
+                            <td class="px-5 py-3 font-semibold">{{ $v->plate_number ?: '—' }}</td>
                             <td class="px-5 py-3 text-gray-600">{{ $v->transmission }} &bull; {{ $v->seats }} seats &bull; {{ $v->fuel_type }}</td>
                             <td class="px-5 py-3 font-bold text-gray-950">₱{{ number_format((float) $v->daily_rate, 0) }}</td>
                             <td class="px-5 py-3"><x-status-badge :status="$v->status" /></td>

@@ -56,7 +56,7 @@
                                     ['Seats', $vehicle->seats . ' Passengers'],
                                     ['Fuel Type', $vehicle->fuel_type],
                                     ['Year Model', $vehicle->year],
-                                    ['Plate / Unit', $vehicle->plate_number],
+                                    ['Plate / Unit', $vehicle->plate_number ?: 'N/A'],
                                     ['Category', $vehicle->category],
                                 ] as [$label, $val])
                                     <div class="bg-[#F8F9FA] rounded-xl border border-gray-200 p-3">

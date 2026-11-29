@@ -45,7 +45,8 @@ class VehicleController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $this->validateVehicle($request);
-        $validated['slug'] = Str::slug($validated['name'] . '-' . $validated['plate_number']);
+        $validated['plate_number'] = ! empty($validated['plate_number']) ? $validated['plate_number'] : null;
+        $validated['slug'] = Str::slug($validated['name'] . '-' . ($validated['plate_number'] ?? Str::lower(Str::random(5))));
         $validated['is_featured'] = $request->boolean('is_featured');
 
         if ($request->hasFile('primary_image')) {
@@ -79,6 +80,7 @@ class VehicleController extends Controller
     public function update(Request $request, Vehicle $vehicle): RedirectResponse
     {
         $validated = $this->validateVehicle($request, $vehicle->id);
+        $validated['plate_number'] = ! empty($validated['plate_number']) ? $validated['plate_number'] : null;
         $validated['is_featured'] = $request->boolean('is_featured');
 
         if ($request->hasFile('primary_image')) {
@@ -125,7 +127,7 @@ class VehicleController extends Controller
             'brand' => ['required', 'string', 'max:60'],
             'model' => ['required', 'string', 'max:60'],
             'year' => ['required', 'integer', 'min:1995', 'max:' . (date('Y') + 2)],
-            'plate_number' => ['required', 'string', 'max:30', 'unique:vehicles,plate_number,' . $ignoreId],
+            'plate_number' => ['nullable', 'string', 'max:30', 'unique:vehicles,plate_number,' . $ignoreId],
             'category' => ['required', 'string', 'max:40'],
             'transmission' => ['required', 'string', 'max:40'],
             'seats' => ['required', 'integer', 'min:2', 'max:30'],

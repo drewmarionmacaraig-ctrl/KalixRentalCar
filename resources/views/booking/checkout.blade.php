@@ -269,7 +269,7 @@
                             <img src="{{ $vehicle->image_url }}" alt="{{ $vehicle->name }}" class="w-16 h-12 rounded-lg object-cover bg-gray-100 shrink-0">
                             <div>
                                 <div class="font-bold text-gray-950 text-sm">{{ $vehicle->name }}</div>
-                                <div class="text-xs text-gray-500">{{ $vehicle->plate_number }} &bull; {{ $vehicle->transmission }}</div>
+                                <div class="text-xs text-gray-500">@if($vehicle->plate_number){{ $vehicle->plate_number }} &bull; @endif{{ $vehicle->transmission }}</div>
                             </div>
                         </div>
 

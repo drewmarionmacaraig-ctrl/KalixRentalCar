@@ -199,5 +199,27 @@ class KalixRentalFlowTest extends TestCase
         $this->delete(route('admin.vehicles.destroy', $vehicle))
             ->assertRedirect(route('admin.vehicles.index'));
         $this->assertDatabaseMissing('vehicles', ['id' => $vehicle->id]);
+
+        // Creating a vehicle without plate_number (optional) and custom category/transmission succeeds
+        $this->post(route('admin.vehicles.store'), [
+            'name' => 'Honda ADV160',
+            'brand' => 'Honda',
+            'model' => 'ADV160',
+            'year' => 2026,
+            'plate_number' => '',
+            'category' => 'Motorcycle',
+            'transmission' => 'CVT',
+            'seats' => 2,
+            'fuel_type' => 'Gasoline',
+            'daily_rate' => 800,
+            'status' => 'available',
+        ])->assertRedirect(route('admin.vehicles.index'));
+
+        $this->assertDatabaseHas('vehicles', [
+            'name' => 'Honda ADV160',
+            'plate_number' => null,
+            'category' => 'Motorcycle',
+            'transmission' => 'CVT',
+        ]);
     }
 }

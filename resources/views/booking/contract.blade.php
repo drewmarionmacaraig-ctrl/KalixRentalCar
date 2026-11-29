@@ -32,7 +32,7 @@
                                 <div><span class="text-gray-500">Driver's License No.:</span> <strong>{{ $booking->drivers_license_no }}</strong></div>
                                 <div><span class="text-gray-500">Government ID No.:</span> <strong>{{ $booking->government_id_no }}</strong></div>
                                 <div><span class="text-gray-500">Vehicle / Unit:</span> <strong>{{ $booking->vehicle->name }}</strong></div>
-                                <div><span class="text-gray-500">Plate / Conduction No.:</span> <strong>{{ $booking->vehicle->plate_number }}</strong></div>
+                                <div><span class="text-gray-500">Plate / Conduction No.:</span> <strong>{{ $booking->vehicle->plate_number ?: 'N/A' }}</strong></div>
                                 <div><span class="text-gray-500">Rental Start:</span> <strong>{{ $booking->pickup_datetime->format('M d, Y g:i A') }}</strong></div>
                                 <div><span class="text-gray-500">Return Date:</span> <strong>{{ $booking->return_datetime->format('M d, Y g:i A') }}</strong></div>
                                 <div><span class="text-gray-500">Pickup Location:</span> <strong>{{ $booking->pickup_location }}</strong></div>
