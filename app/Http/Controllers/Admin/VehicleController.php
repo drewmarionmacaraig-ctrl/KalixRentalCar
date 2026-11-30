@@ -141,7 +141,7 @@ class VehicleController extends Controller
 
     private function getFormOptions(): array
     {
-        $categories = collect(['Hatchback', 'Sedan', 'MPV', 'SUV', 'Van', 'Pickup'])
+        $categories = collect(['Motorcycle', 'Hatchback', 'Sedan', 'Car', 'MPUV', 'SUV', 'Van', 'Pick-up'])
             ->merge(Vehicle::query()->distinct()->pluck('category'))
             ->filter()
             ->unique()
