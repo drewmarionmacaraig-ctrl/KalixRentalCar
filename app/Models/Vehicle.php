@@ -60,6 +60,9 @@ class Vehicle extends Model
             if (str_starts_with($this->primary_image_path, 'http')) {
                 return $this->primary_image_path;
             }
+            if (str_starts_with($this->primary_image_path, 'images/')) {
+                return asset($this->primary_image_path);
+            }
             return asset('uploads/' . $this->primary_image_path);
         }
 
