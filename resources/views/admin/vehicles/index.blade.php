@@ -29,8 +29,9 @@
                 <thead class="bg-[#F8F9FA] text-xs font-semibold text-gray-500 border-b border-gray-200">
                     <tr>
                         <th class="px-5 py-3">Vehicle</th>
-                        <th class="px-5 py-3">Plate</th>
-                        <th class="px-5 py-3">Specs</th>
+                        <th class="px-5 py-3">Model</th>
+                        <th class="px-5 py-3">Class</th>
+                        <th class="px-5 py-3">Fuel</th>
                         <th class="px-5 py-3">Daily Rate</th>
                         <th class="px-5 py-3">Status</th>
                         <th class="px-5 py-3 text-right">Actions</th>
@@ -42,14 +43,12 @@
                             <td class="px-5 py-3">
                                 <div class="flex items-center gap-3">
                                     <img src="{{ $v->image_url }}" alt="{{ $v->name }}" class="w-12 h-9 rounded-lg object-cover bg-gray-100">
-                                    <div>
-                                        <div class="font-bold text-gray-950">{{ $v->name }}</div>
-                                        <div class="text-gray-500">{{ $v->category }} &bull; {{ $v->year }}</div>
-                                    </div>
+                                    <div class="font-bold text-gray-950">{{ $v->name }}</div>
                                 </div>
                             </td>
-                            <td class="px-5 py-3 font-semibold">{{ $v->plate_number ?: '—' }}</td>
-                            <td class="px-5 py-3 text-gray-600">{{ $v->transmission }} &bull; {{ $v->seats }} seats &bull; {{ $v->fuel_type }}</td>
+                            <td class="px-5 py-3 font-semibold">{{ $v->year ?: '—' }}</td>
+                            <td class="px-5 py-3 text-gray-600">{{ $v->category }}</td>
+                            <td class="px-5 py-3 text-gray-600">{{ $v->fuel_type }}</td>
                             <td class="px-5 py-3 font-bold text-gray-950">₱{{ number_format((float) $v->daily_rate, 0) }}</td>
                             <td class="px-5 py-3"><x-status-badge :status="$v->status" /></td>
                             <td class="px-5 py-3 text-right space-x-3">

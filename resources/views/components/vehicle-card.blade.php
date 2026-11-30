@@ -28,18 +28,22 @@
             <div class="flex items-start justify-between gap-2">
                 <h3 class="font-bold text-gray-950 text-lg leading-snug">{{ $vehicle->name }}</h3>
             </div>
-            <p class="text-xs text-gray-500 mt-1">{{ $vehicle->year }}@if($vehicle->plate_number) &bull; {{ $vehicle->plate_number }}@endif</p>
+            @if($vehicle->year)
+                <p class="text-xs text-gray-500 mt-1">Model {{ $vehicle->year }}</p>
+            @endif
 
-            <div class="mt-3 flex flex-wrap items-center gap-3 text-xs text-gray-600">
+            <div class="mt-3 flex flex-wrap items-center gap-2 text-xs text-gray-600">
                 <span class="inline-flex items-center gap-1 bg-gray-100 px-2.5 py-1 rounded-md font-medium">
-                    {{ $vehicle->transmission }}
-                </span>
-                <span class="inline-flex items-center gap-1 bg-gray-100 px-2.5 py-1 rounded-md font-medium">
-                    {{ $vehicle->seats }} Seats
+                    {{ $vehicle->category }}
                 </span>
                 <span class="inline-flex items-center gap-1 bg-gray-100 px-2.5 py-1 rounded-md font-medium">
                     {{ $vehicle->fuel_type }}
                 </span>
+                @if($vehicle->transmission)
+                    <span class="inline-flex items-center gap-1 bg-gray-100 px-2.5 py-1 rounded-md font-medium">
+                        {{ $vehicle->transmission }}
+                    </span>
+                @endif
             </div>
         </div>
 

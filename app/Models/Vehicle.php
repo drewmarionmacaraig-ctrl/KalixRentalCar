@@ -29,7 +29,6 @@ class Vehicle extends Model
     ];
 
     protected $casts = [
-        'year' => 'integer',
         'seats' => 'integer',
         'daily_rate' => 'decimal:2',
         'is_featured' => 'boolean',

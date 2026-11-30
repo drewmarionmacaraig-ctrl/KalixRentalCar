@@ -35,9 +35,9 @@
                         </div>
 
                         <div>
-                            <label class="block text-xs font-semibold text-gray-700 mb-1">Category</label>
+                            <label class="block text-xs font-semibold text-gray-700 mb-1">Class</label>
                             <select name="category" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-600 focus:ring-red-600">
-                                <option value="">All Categories</option>
+                                <option value="">All Classes</option>
                                 @foreach($categories as $cat)
                                     <option value="{{ $cat }}" @selected(request('category') === $cat)>{{ $cat }}</option>
                                 @endforeach
@@ -45,22 +45,12 @@
                         </div>
 
                         <div>
-                            <label class="block text-xs font-semibold text-gray-700 mb-1">Transmission</label>
-                            <select name="transmission" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-600 focus:ring-red-600">
-                                <option value="">Any</option>
-                                @foreach($transmissions as $tr)
-                                    <option value="{{ $tr }}" @selected(request('transmission') === $tr)>{{ $tr }}</option>
+                            <label class="block text-xs font-semibold text-gray-700 mb-1">Fuel</label>
+                            <select name="fuel_type" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-600 focus:ring-red-600">
+                                <option value="">Any Fuel</option>
+                                @foreach($fuelTypes as $fuel)
+                                    <option value="{{ $fuel }}" @selected(request('fuel_type') === $fuel)>{{ $fuel }}</option>
                                 @endforeach
-                            </select>
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-semibold text-gray-700 mb-1">Minimum Seats</label>
-                            <select name="seats" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-600 focus:ring-red-600">
-                                <option value="">Any</option>
-                                <option value="5" @selected(request('seats') == '5')>5+ Seats</option>
-                                <option value="7" @selected(request('seats') == '7')>7+ Seats</option>
-                                <option value="12" @selected(request('seats') == '12')>12+ Seats</option>
                             </select>
                         </div>
 

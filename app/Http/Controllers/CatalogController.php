@@ -63,12 +63,12 @@ class CatalogController extends Controller
         }
 
         $categories = Vehicle::query()->distinct()->orderBy('category')->pluck('category');
-        $transmissions = Vehicle::query()->distinct()->orderBy('transmission')->pluck('transmission');
+        $fuelTypes = Vehicle::query()->distinct()->orderBy('fuel_type')->pluck('fuel_type');
 
         return view('catalog.index', [
             'vehicles' => $vehicles,
             'categories' => $categories,
-            'transmissions' => $transmissions,
+            'fuelTypes' => $fuelTypes,
             'pickup' => $pickup,
             'return' => $return,
         ]);

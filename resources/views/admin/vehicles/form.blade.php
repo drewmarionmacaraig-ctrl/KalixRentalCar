@@ -14,23 +14,11 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div class="sm:col-span-2">
                     <label class="block text-xs font-semibold text-gray-700 mb-1">Display Name *</label>
-                    <input type="text" name="name" value="{{ old('name', $vehicle->name) }}" required placeholder="e.g. Toyota Innova 2.8 E" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-600 focus:ring-red-600">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-gray-700 mb-1">Brand *</label>
-                    <input type="text" name="brand" value="{{ old('brand', $vehicle->brand) }}" required class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-600 focus:ring-red-600">
+                    <input type="text" name="name" value="{{ old('name', $vehicle->name) }}" required placeholder="e.g. Toyota Wigo CVT AT" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-600 focus:ring-red-600">
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-gray-700 mb-1">Model *</label>
-                    <input type="text" name="model" value="{{ old('model', $vehicle->model) }}" required class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-600 focus:ring-red-600">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-gray-700 mb-1">Plate / Conduction No. (Optional)</label>
-                    <input type="text" name="plate_number" value="{{ old('plate_number', $vehicle->plate_number) }}" placeholder="Leave blank if pending" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-600 focus:ring-red-600">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-gray-700 mb-1">Year *</label>
-                    <input type="number" name="year" value="{{ old('year', $vehicle->year) }}" required class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-600 focus:ring-red-600">
+                    <input type="text" name="year" value="{{ old('year', $vehicle->year) }}" required placeholder="e.g. 2025-2026" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-600 focus:ring-red-600">
                 </div>
                 <div x-data="{
                         categories: @js($categories),
@@ -47,7 +35,7 @@
                         }
                      }">
                     <div class="flex items-center justify-between mb-1">
-                        <label class="block text-xs font-semibold text-gray-700">Category *</label>
+                        <label class="block text-xs font-semibold text-gray-700">Class *</label>
                         <button type="button" @click="addingCategory = !addingCategory" class="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer">
                             <span x-text="addingCategory ? 'Cancel' : '+ Add new'"></span>
                         </button>
@@ -58,61 +46,49 @@
                         </template>
                     </select>
                     <div x-show="addingCategory" class="mt-2 flex items-center gap-2">
-                        <input type="text" x-model="newCategory" @keydown.enter.prevent="addCategory()" placeholder="e.g. Crossover, Minibus" class="flex-1 rounded-lg border border-gray-300 px-3 py-1.5 text-xs focus:border-red-600 focus:ring-red-600">
+                        <input type="text" x-model="newCategory" @keydown.enter.prevent="addCategory()" placeholder="e.g. Hatchback, Sedan, MPV" class="flex-1 rounded-lg border border-gray-300 px-3 py-1.5 text-xs focus:border-red-600 focus:ring-red-600">
                         <button type="button" @click="addCategory()" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer">
                             Add
                         </button>
                     </div>
                 </div>
                 <div x-data="{
-                        transmissions: @js($transmissions),
-                        selectedTransmission: @js(old('transmission', $vehicle->transmission ?? $transmissions->first())),
-                        addingTransmission: false,
-                        newTransmission: '',
-                        addTransmission() {
-                            const val = this.newTransmission.trim();
+                        fuelTypes: @js($fuelTypes),
+                        selectedFuel: @js(old('fuel_type', $vehicle->fuel_type ?? $fuelTypes->first())),
+                        addingFuel: false,
+                        newFuel: '',
+                        addFuel() {
+                            const val = this.newFuel.trim();
                             if (!val) return;
-                            if (!this.transmissions.includes(val)) this.transmissions.push(val);
-                            this.selectedTransmission = val;
-                            this.newTransmission = '';
-                            this.addingTransmission = false;
+                            if (!this.fuelTypes.includes(val)) this.fuelTypes.push(val);
+                            this.selectedFuel = val;
+                            this.newFuel = '';
+                            this.addingFuel = false;
                         }
                      }">
                     <div class="flex items-center justify-between mb-1">
-                        <label class="block text-xs font-semibold text-gray-700">Transmission *</label>
-                        <button type="button" @click="addingTransmission = !addingTransmission" class="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer">
-                            <span x-text="addingTransmission ? 'Cancel' : '+ Add new'"></span>
+                        <label class="block text-xs font-semibold text-gray-700">Fuel *</label>
+                        <button type="button" @click="addingFuel = !addingFuel" class="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer">
+                            <span x-text="addingFuel ? 'Cancel' : '+ Add new'"></span>
                         </button>
                     </div>
-                    <select name="transmission" x-model="selectedTransmission" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-600 focus:ring-red-600">
-                        <template x-for="tr in transmissions" :key="tr">
-                            <option :value="tr" x-text="tr" :selected="tr === selectedTransmission"></option>
+                    <select name="fuel_type" x-model="selectedFuel" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-600 focus:ring-red-600">
+                        <template x-for="fuel in fuelTypes" :key="fuel">
+                            <option :value="fuel" x-text="fuel" :selected="fuel === selectedFuel"></option>
                         </template>
                     </select>
-                    <div x-show="addingTransmission" class="mt-2 flex items-center gap-2">
-                        <input type="text" x-model="newTransmission" @keydown.enter.prevent="addTransmission()" placeholder="e.g. CVT, Semi-Automatic" class="flex-1 rounded-lg border border-gray-300 px-3 py-1.5 text-xs focus:border-red-600 focus:ring-red-600">
-                        <button type="button" @click="addTransmission()" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer">
+                    <div x-show="addingFuel" class="mt-2 flex items-center gap-2">
+                        <input type="text" x-model="newFuel" @keydown.enter.prevent="addFuel()" placeholder="e.g. Gasoline, Diesel, Hybrid" class="flex-1 rounded-lg border border-gray-300 px-3 py-1.5 text-xs focus:border-red-600 focus:ring-red-600">
+                        <button type="button" @click="addFuel()" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer">
                             Add
                         </button>
                     </div>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-gray-700 mb-1">Seats *</label>
-                    <input type="number" name="seats" value="{{ old('seats', $vehicle->seats) }}" required min="2" max="30" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-600 focus:ring-red-600">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-gray-700 mb-1">Fuel Type *</label>
-                    <select name="fuel_type" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-600 focus:ring-red-600">
-                        @foreach(['Gasoline', 'Diesel', 'Hybrid', 'Electric'] as $fuel)
-                            <option value="{{ $fuel }}" @selected(old('fuel_type', $vehicle->fuel_type) === $fuel)>{{ $fuel }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div>
                     <label class="block text-xs font-semibold text-gray-700 mb-1">Daily Rate (₱) *</label>
                     <input type="number" name="daily_rate" value="{{ old('daily_rate', $vehicle->daily_rate) }}" required min="100" step="50" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-600 focus:ring-red-600">
                 </div>
-                <div>
+                <div class="sm:col-span-2">
                     <label class="block text-xs font-semibold text-gray-700 mb-1">Status *</label>
                     <select name="status" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-600 focus:ring-red-600">
                         <option value="available" @selected(old('status', $vehicle->status) === 'available')>Available</option>

@@ -25,8 +25,9 @@ class VehicleController extends Controller
             $s = $request->string('search')->toString();
             $query->where(function ($q) use ($s) {
                 $q->where('name', 'like', "%{$s}%")
-                    ->orWhere('plate_number', 'like', "%{$s}%")
-                    ->orWhere('brand', 'like', "%{$s}%");
+                    ->orWhere('year', 'like', "%{$s}%")
+                    ->orWhere('category', 'like', "%{$s}%")
+                    ->orWhere('fuel_type', 'like', "%{$s}%");
             });
         }
 
@@ -38,15 +39,19 @@ class VehicleController extends Controller
     public function create(): View
     {
         return view('admin.vehicles.form', array_merge([
-            'vehicle' => new Vehicle(['status' => 'available', 'transmission' => 'Automatic', 'seats' => 5, 'year' => date('Y')]),
+            'vehicle' => new Vehicle([
+                'status' => 'available',
+                'year' => '2025-2026',
+                'category' => 'Hatchback',
+                'fuel_type' => 'Gasoline',
+            ]),
         ], $this->getFormOptions()));
     }
 
     public function store(Request $request): RedirectResponse
     {
         $validated = $this->validateVehicle($request);
-        $validated['plate_number'] = ! empty($validated['plate_number']) ? $validated['plate_number'] : null;
-        $validated['slug'] = Str::slug($validated['name'] . '-' . ($validated['plate_number'] ?? Str::lower(Str::random(5))));
+        $validated['slug'] = Str::slug($validated['name'] . '-' . Str::lower(Str::random(5)));
         $validated['is_featured'] = $request->boolean('is_featured');
 
         if ($request->hasFile('primary_image')) {
@@ -79,8 +84,7 @@ class VehicleController extends Controller
 
     public function update(Request $request, Vehicle $vehicle): RedirectResponse
     {
-        $validated = $this->validateVehicle($request, $vehicle->id);
-        $validated['plate_number'] = ! empty($validated['plate_number']) ? $validated['plate_number'] : null;
+        $validated = $this->validateVehicle($request);
         $validated['is_featured'] = $request->boolean('is_featured');
 
         if ($request->hasFile('primary_image')) {
@@ -120,17 +124,12 @@ class VehicleController extends Controller
         return redirect()->route('admin.vehicles.index')->with('success', 'Vehicle removed.');
     }
 
-    private function validateVehicle(Request $request, ?int $ignoreId = null): array
+    private function validateVehicle(Request $request): array
     {
         return $request->validate([
             'name' => ['required', 'string', 'max:120'],
-            'brand' => ['required', 'string', 'max:60'],
-            'model' => ['required', 'string', 'max:60'],
-            'year' => ['required', 'integer', 'min:1995', 'max:' . (date('Y') + 2)],
-            'plate_number' => ['nullable', 'string', 'max:30', 'unique:vehicles,plate_number,' . $ignoreId],
+            'year' => ['required', 'string', 'max:40'],
             'category' => ['required', 'string', 'max:40'],
-            'transmission' => ['required', 'string', 'max:40'],
-            'seats' => ['required', 'integer', 'min:2', 'max:30'],
             'fuel_type' => ['required', 'string', 'max:30'],
             'daily_rate' => ['required', 'numeric', 'min:100'],
             'status' => ['required', 'in:available,rented,maintenance'],
@@ -142,21 +141,21 @@ class VehicleController extends Controller
 
     private function getFormOptions(): array
     {
-        $categories = collect(['Sedan', 'MPV', 'SUV', 'Van', 'Pickup', 'Hatchback'])
+        $categories = collect(['Hatchback', 'Sedan', 'MPV', 'SUV', 'Van', 'Pickup'])
             ->merge(Vehicle::query()->distinct()->pluck('category'))
             ->filter()
             ->unique()
             ->values();
 
-        $transmissions = collect(['Automatic', 'Manual', 'CVT'])
-            ->merge(Vehicle::query()->distinct()->pluck('transmission'))
+        $fuelTypes = collect(['Gasoline', 'Diesel', 'Hybrid', 'Electric'])
+            ->merge(Vehicle::query()->distinct()->pluck('fuel_type'))
             ->filter()
             ->unique()
             ->values();
 
         return [
             'categories' => $categories,
-            'transmissions' => $transmissions,
+            'fuelTypes' => $fuelTypes,
         ];
     }
 }

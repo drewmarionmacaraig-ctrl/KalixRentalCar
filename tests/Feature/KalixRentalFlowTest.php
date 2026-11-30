@@ -217,26 +217,21 @@ class KalixRentalFlowTest extends TestCase
             ->assertRedirect(route('admin.vehicles.index'));
         $this->assertDatabaseMissing('vehicles', ['id' => $vehicle->id]);
 
-        // Creating a vehicle without plate_number (optional) and custom category/transmission succeeds
+        // Creating a vehicle with the simplified 4 fields (Display Name, Model, Class, Fuel)
         $this->post(route('admin.vehicles.store'), [
-            'name' => 'Honda ADV160',
-            'brand' => 'Honda',
-            'model' => 'ADV160',
-            'year' => 2026,
-            'plate_number' => '',
-            'category' => 'Motorcycle',
-            'transmission' => 'CVT',
-            'seats' => 2,
+            'name' => 'Toyota Wigo CVT AT',
+            'year' => '2025-2026',
+            'category' => 'Hatchback',
             'fuel_type' => 'Gasoline',
-            'daily_rate' => 800,
+            'daily_rate' => 1500,
             'status' => 'available',
         ])->assertRedirect(route('admin.vehicles.index'));
 
         $this->assertDatabaseHas('vehicles', [
-            'name' => 'Honda ADV160',
-            'plate_number' => null,
-            'category' => 'Motorcycle',
-            'transmission' => 'CVT',
+            'name' => 'Toyota Wigo CVT AT',
+            'year' => '2025-2026',
+            'category' => 'Hatchback',
+            'fuel_type' => 'Gasoline',
         ]);
     }
 

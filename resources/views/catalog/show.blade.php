@@ -42,7 +42,8 @@
                     <div class="bg-white rounded-2xl border border-gray-200 p-6 space-y-6">
                         <div>
                             <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-red-600">
-                                <span>{{ $vehicle->brand }}</span> &bull; <span>{{ $vehicle->category }}</span>
+                                <span>{{ $vehicle->category }}</span>
+                                @if($vehicle->year) &bull; <span>{{ $vehicle->year }}</span>@endif
                             </div>
                             <h1 class="text-3xl font-black text-gray-950 mt-1">{{ $vehicle->name }}</h1>
                             <p class="text-sm text-gray-600 mt-3 leading-relaxed">{{ $vehicle->description }}</p>
@@ -50,14 +51,11 @@
 
                         <div>
                             <h2 class="text-sm font-bold text-gray-950 mb-3">Specifications</h2>
-                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 @foreach([
-                                    ['Transmission', $vehicle->transmission],
-                                    ['Seats', $vehicle->seats . ' Passengers'],
-                                    ['Fuel Type', $vehicle->fuel_type],
-                                    ['Year Model', $vehicle->year],
-                                    ['Plate / Unit', $vehicle->plate_number ?: 'N/A'],
-                                    ['Category', $vehicle->category],
+                                    ['Model', $vehicle->year ?: 'N/A'],
+                                    ['Class', $vehicle->category],
+                                    ['Fuel', $vehicle->fuel_type],
                                 ] as [$label, $val])
                                     <div class="bg-[#F8F9FA] rounded-xl border border-gray-200 p-3">
                                         <div class="text-[11px] font-medium text-gray-500">{{ $label }}</div>
