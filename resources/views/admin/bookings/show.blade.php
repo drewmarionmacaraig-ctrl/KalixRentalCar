@@ -68,7 +68,14 @@
 
             {{-- Price Breakdown --}}
             <div class="bg-white rounded-2xl border border-gray-200 p-6 space-y-3 text-sm">
-                <h2 class="font-bold text-gray-950 text-base">Price breakdown</h2>
+                <div class="flex items-center justify-between gap-2">
+                    <h2 class="font-bold text-gray-950 text-base">Price breakdown</h2>
+                    @if($booking->hasPremiumInsurance())
+                        <span class="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-bold">
+                            Premium Insurance Active (20% Downtime Rate)
+                        </span>
+                    @endif
+                </div>
                 <div class="flex justify-between text-gray-600">
                     <span>Base rate ({{ $booking->total_days }} days &times; ₱{{ number_format((float) $booking->daily_rate_snapshot, 0) }})</span>
                     <span class="font-semibold text-gray-900">₱{{ number_format((float) $booking->base_amount, 2) }}</span>

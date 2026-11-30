@@ -28,7 +28,7 @@
                     pickup: '{{ old('pickup_datetime', $pickup->format('Y-m-d\TH:i')) }}',
                     ret: '{{ old('return_datetime', $return->format('Y-m-d\TH:i')) }}',
                     selectedAddons: @js(array_map('strval', (array) old('addons', $selectedAddonIds))),
-                    addons: @js($addons->map(fn($a) => ['id' => $a->id, 'name' => $a->name, 'type' => $a->pricing_type, 'price' => (float) $a->price])),
+                    addons: @js($addons->map(fn($a) => ['id' => $a->id, 'name' => $a->name, 'type' => $a->pricing_type, 'price' => (float) $a->price, 'is_insurance' => (bool) $a->is_insurance])),
                     paymentOption: '{{ old('payment_option', 'down_payment') }}',
                     paymentMethod: '{{ old('payment_method', $paymentMethods->first()?->code ?? 'credit_card') }}',
                     dpType: '{{ $settings->down_payment_type }}',
@@ -291,10 +291,12 @@
                                 <span>Base rate (<span x-text="days"></span>d &times; ₱{{ number_format((float) $vehicle->daily_rate, 0) }})</span>
                                 <span class="font-semibold text-gray-900">₱<span x-text="baseAmount.toLocaleString()"></span></span>
                             </div>
-                            <div class="flex justify-between text-gray-600" x-show="addonsAmount > 0">
-                                <span>Add-ons</span>
-                                <span class="font-semibold text-gray-900">₱<span x-text="addonsAmount.toLocaleString()"></span></span>
-                            </div>
+                            <template x-for="addon in addons.filter(a => selectedAddons.includes(String(a.id)))" :key="addon.id">
+                                <div class="flex justify-between text-xs text-gray-600">
+                                    <span x-text="addon.name + (addon.type === 'per_day' ? ' (' + days + 'd)' : '')"></span>
+                                    <span class="font-semibold text-gray-900">₱<span x-text="(addon.type === 'per_day' ? addon.price * days : addon.price).toLocaleString()"></span></span>
+                                </div>
+                            </template>
                             <div class="flex justify-between text-gray-600" x-show="processingFee > 0">
                                 <span>Credit Card Fee ({{ number_format((float) $settings->credit_card_fee_percentage, 0) }}%)</span>
                                 <span class="font-semibold text-gray-900">₱<span x-text="processingFee.toLocaleString()"></span></span>

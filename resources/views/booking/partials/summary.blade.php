@@ -33,12 +33,17 @@
             <span>Base rate ({{ $booking->total_days }}d &times; ₱{{ number_format((float) $booking->daily_rate_snapshot, 0) }})</span>
             <span class="font-semibold text-gray-900">₱{{ number_format((float) $booking->base_amount, 2) }}</span>
         </div>
-        @if((float) $booking->addons_amount > 0)
-            <div class="flex justify-between text-gray-600">
-                <span>Add-ons</span>
-                <span class="font-semibold text-gray-900">₱{{ number_format((float) $booking->addons_amount, 2) }}</span>
+        @foreach($booking->addons as $addon)
+            <div class="flex justify-between text-xs text-gray-600">
+                <span>
+                    {{ $addon->name_snapshot }}
+                    @if($addon->is_insurance_snapshot)
+                        <span class="ml-1 px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-bold">Protected</span>
+                    @endif
+                </span>
+                <span class="font-semibold text-gray-900">₱{{ number_format((float) $addon->subtotal, 2) }}</span>
             </div>
-        @endif
+        @endforeach
         @if((float) $booking->processing_fee > 0)
             <div class="flex justify-between text-gray-600">
                 <span>Credit Card Fee</span>

@@ -11,10 +11,20 @@ use Illuminate\View\View;
 
 class AddonController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $query = Addon::with('vehicle')->orderByDesc('is_insurance')->orderBy('name');
+
+        if ($request->input('filter') === 'insurance') {
+            $query->where('is_insurance', true);
+        } elseif ($request->input('filter') === 'vehicle') {
+            $query->whereNotNull('vehicle_id');
+        } elseif ($request->input('filter') === 'global') {
+            $query->whereNull('vehicle_id');
+        }
+
         return view('admin.addons.index', [
-            'addons' => Addon::with('vehicle')->orderBy('name')->get(),
+            'addons' => $query->get(),
         ]);
     }
 

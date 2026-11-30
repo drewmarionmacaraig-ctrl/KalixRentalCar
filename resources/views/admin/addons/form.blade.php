@@ -62,7 +62,9 @@
 
         <div class="space-y-2 pt-1">
             <label class="flex items-start gap-2.5 text-xs text-gray-700 cursor-pointer">
-                <input type="checkbox" name="is_insurance" value="1" x-model="isInsurance" class="mt-0.5 rounded border-gray-300 text-red-600 focus:ring-red-600">
+                <input type="checkbox" name="is_insurance" value="1" x-model="isInsurance"
+                       @change="if(isInsurance && !description.trim()) { applyInsuranceTemplate(); }"
+                       class="mt-0.5 rounded border-gray-300 text-red-600 focus:ring-red-600">
                 <span>
                     <strong class="text-gray-900">Mark as Premium Insurance</strong>
                     <span class="block text-gray-500">Applies up to ₱200,000 accident coverage &amp; 20% daily accident downtime clause on the Rental Agreement &amp; PDF.</span>
