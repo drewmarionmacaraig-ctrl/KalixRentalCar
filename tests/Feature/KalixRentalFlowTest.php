@@ -47,6 +47,12 @@ class KalixRentalFlowTest extends TestCase
         $vehicle = Vehicle::where('status', 'available')->firstOrFail();
         $this->get(route('catalog.show', $vehicle))->assertOk()->assertSee($vehicle->name);
         $this->get(route('inquiry.create'))->assertOk()->assertSee('Send us an inquiry');
+
+        $this->get(route('pages.terms'))->assertOk()->assertSee('Terms of Agreement');
+        $this->get(route('pages.privacy'))->assertOk()->assertSee('Data Privacy Policy');
+        $this->get(route('pages.cookies'))->assertOk()->assertSee('Cookies Policy');
+        $this->get(route('pages.sitemap'))->assertOk()->assertSee('Site Map')->assertSee($vehicle->name);
+        $this->get(route('sitemap.xml'))->assertOk()->assertHeader('Content-Type', 'application/xml');
     }
 
     public function test_inquiry_submission_persists_to_database(): void

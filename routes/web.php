@@ -12,6 +12,7 @@ use App\Http\Controllers\BookingController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InquiryController;
+use App\Http\Controllers\PageController;
 use Illuminate\Support\Facades\Route;
 
 // Public Customer Routes
@@ -21,6 +22,12 @@ Route::get('/vehicles/{vehicle:slug}', [CatalogController::class, 'show'])->name
 
 Route::get('/inquiry', [InquiryController::class, 'create'])->name('inquiry.create');
 Route::post('/inquiry', [InquiryController::class, 'store'])->name('inquiry.store');
+
+Route::get('/terms-of-agreement', [PageController::class, 'terms'])->name('pages.terms');
+Route::get('/data-privacy', [PageController::class, 'privacy'])->name('pages.privacy');
+Route::get('/cookies-policy', [PageController::class, 'cookies'])->name('pages.cookies');
+Route::get('/sitemap', [PageController::class, 'sitemap'])->name('pages.sitemap');
+Route::get('/sitemap.xml', [PageController::class, 'sitemapXml'])->name('sitemap.xml');
 
 // 4-Step Booking Flow & Contract PDF
 Route::get('/book/{vehicle:slug}', [BookingController::class, 'checkout'])->name('booking.checkout');

@@ -72,7 +72,7 @@
 
     {{-- Dark Footer --}}
     <footer class="bg-[#0A0A0A] text-gray-400 border-t border-white/10">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid grid-cols-1 md:grid-cols-4 gap-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid grid-cols-1 md:grid-cols-5 gap-8">
             <div class="md:col-span-2 space-y-4">
                 <div class="flex items-center gap-3">
                     <img src="{{ asset('images/kalix-icon.jpg') }}" alt="Kalix Car Rental" class="w-11 h-11 rounded-full object-cover border border-red-600">
@@ -97,6 +97,16 @@
             </div>
 
             <div>
+                <h3 class="text-white font-semibold text-sm mb-3">Legal &amp; Info</h3>
+                <ul class="space-y-2 text-sm">
+                    <li><a href="{{ route('pages.terms') }}" class="hover:text-white transition">Terms of Agreement</a></li>
+                    <li><a href="{{ route('pages.privacy') }}" class="hover:text-white transition">Data Privacy Policy</a></li>
+                    <li><a href="{{ route('pages.cookies') }}" class="hover:text-white transition">Cookies Policy</a></li>
+                    <li><a href="{{ route('pages.sitemap') }}" class="hover:text-white transition">Site Map</a></li>
+                </ul>
+            </div>
+
+            <div>
                 <h3 class="text-white font-semibold text-sm mb-3">Contact Us</h3>
                 <ul class="space-y-2 text-sm">
                     <li>Foton Tagburos, Puerto Princesa City, Palawan</li>
@@ -105,9 +115,25 @@
                 </ul>
             </div>
         </div>
-        <div class="border-t border-white/10 py-5 text-center text-xs text-gray-500">
+        <div class="border-t border-white/10 py-5 px-4 text-center text-xs text-gray-500">
             &copy; {{ date('Y') }} KLX Affordable Cars for Rent – Palawan. All rights reserved.
         </div>
     </footer>
+
+    {{-- Cookie Notice Banner --}}
+    <div x-data="{ showCookie: !localStorage.getItem('kalix_cookie_consent') }"
+         x-show="showCookie"
+         x-cloak
+         class="fixed bottom-4 inset-x-4 sm:left-auto sm:right-6 sm:max-w-md z-50 bg-[#0A0A0A] text-gray-200 border border-white/15 rounded-2xl p-4 shadow-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
+        <p class="leading-relaxed">
+            We use essential cookies to keep your booking session secure.
+            <a href="{{ route('pages.cookies') }}" class="text-red-400 hover:underline font-semibold">Cookies Policy</a>
+        </p>
+        <button type="button"
+                @click="localStorage.setItem('kalix_cookie_consent', '1'); showCookie = false"
+                class="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold shrink-0 cursor-pointer transition">
+            Got it
+        </button>
+    </div>
 </body>
 </html>
