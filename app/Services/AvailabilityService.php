@@ -33,13 +33,17 @@ class AvailabilityService
         Carbon $return,
         ?int $ignoreBookingId = null
     ): ?Booking {
-        return Booking::query()
+        $overlapping = Booking::query()
             ->where('vehicle_id', $vehicle->id)
             ->whereIn('status', Booking::BLOCKING_STATUSES)
             ->when($ignoreBookingId, fn ($q) => $q->where('id', '!=', $ignoreBookingId))
             ->where('pickup_datetime', '<', $return)
             ->where('return_datetime', '>', $pickup)
             ->orderBy('pickup_datetime')
-            ->first();
+            ->get();
+
+        $totalUnits = max(1, (int) ($vehicle->units_count ?? 1));
+
+        return $overlapping->count() >= $totalUnits ? $overlapping->first() : null;
     }
 }

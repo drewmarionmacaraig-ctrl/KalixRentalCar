@@ -97,7 +97,7 @@ class BookingController extends Controller
             ],
         ]);
 
-        $booking->vehicle->update(['status' => 'rented']);
+        $this->syncVehicleStatus($booking->vehicle);
 
         return back()->with('success', 'Vehicle marked as Rented with release checklist saved.');
     }
@@ -120,7 +120,7 @@ class BookingController extends Controller
             ],
         ]);
 
-        $booking->vehicle->update(['status' => 'available']);
+        $this->syncVehicleStatus($booking->vehicle);
 
         return back()->with('success', 'Rental completed and vehicle is now Available.');
     }
@@ -128,11 +128,23 @@ class BookingController extends Controller
     public function cancel(Booking $booking): RedirectResponse
     {
         $booking->update(['status' => 'cancelled']);
-        if ($booking->vehicle->status === 'rented') {
-            $booking->vehicle->update(['status' => 'available']);
-        }
+        $this->syncVehicleStatus($booking->vehicle);
 
         return back()->with('success', 'Booking cancelled.');
+    }
+
+    private function syncVehicleStatus(\App\Models\Vehicle $vehicle): void
+    {
+        if ($vehicle->status === 'maintenance') {
+            return;
+        }
+
+        $rentedCount = $vehicle->bookings()->where('status', 'rented')->count();
+        $totalUnits = max(1, (int) ($vehicle->units_count ?? 1));
+
+        $vehicle->update([
+            'status' => $rentedCount >= $totalUnits ? 'rented' : 'available',
+        ]);
     }
 
     public function extendForm(

@@ -32,6 +32,7 @@
                         <th class="px-5 py-3">Model</th>
                         <th class="px-5 py-3">Class</th>
                         <th class="px-5 py-3">Fuel</th>
+                        <th class="px-5 py-3">Units</th>
                         <th class="px-5 py-3">Daily Rate</th>
                         <th class="px-5 py-3">Status</th>
                         <th class="px-5 py-3 text-right">Actions</th>
@@ -39,6 +40,10 @@
                 </thead>
                 <tbody class="divide-y divide-gray-100 text-xs">
                     @foreach($vehicles as $v)
+                        @php
+                            $totalUnits = max(1, (int) ($v->units_count ?? 1));
+                            $availUnits = max(0, $totalUnits - (int) ($v->rented_units_count ?? 0));
+                        @endphp
                         <tr class="hover:bg-gray-50">
                             <td class="px-5 py-3">
                                 <div class="flex items-center gap-3">
@@ -49,6 +54,13 @@
                             <td class="px-5 py-3 font-semibold">{{ $v->year ?: '—' }}</td>
                             <td class="px-5 py-3 text-gray-600">{{ $v->category }}</td>
                             <td class="px-5 py-3 text-gray-600">{{ $v->fuel_type }}</td>
+                            <td class="px-5 py-3">
+                                <span class="font-bold text-gray-950">{{ $totalUnits }}</span>
+                                <span class="text-gray-500">{{ Str::plural('unit', $totalUnits) }}</span>
+                                @if(($v->rented_units_count ?? 0) > 0)
+                                    <div class="text-[11px] text-gray-400">{{ $availUnits }} avail</div>
+                                @endif
+                            </td>
                             <td class="px-5 py-3 font-bold text-gray-950">₱{{ number_format((float) $v->daily_rate, 0) }}</td>
                             <td class="px-5 py-3"><x-status-badge :status="$v->status" /></td>
                             <td class="px-5 py-3 text-right space-x-3">

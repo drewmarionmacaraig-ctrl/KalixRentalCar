@@ -51,11 +51,12 @@
 
                         <div>
                             <h2 class="text-sm font-bold text-gray-950 mb-3">Specifications</h2>
-                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                                 @foreach([
                                     ['Model', $vehicle->year ?: 'N/A'],
                                     ['Class', $vehicle->category],
                                     ['Fuel', $vehicle->fuel_type],
+                                    ['Fleet Units', ($vehicle->units_count ?? 1) . ' ' . Str::plural('unit', $vehicle->units_count ?? 1)],
                                 ] as [$label, $val])
                                     <div class="bg-[#F8F9FA] rounded-xl border border-gray-200 p-3">
                                         <div class="text-[11px] font-medium text-gray-500">{{ $label }}</div>

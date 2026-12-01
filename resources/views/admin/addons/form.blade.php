@@ -62,6 +62,7 @@
 
         <div class="space-y-2 pt-1">
             <label class="flex items-start gap-2.5 text-xs text-gray-700 cursor-pointer">
+                <input type="checkbox" name="is_insurance" value="1" x-model="isInsurance" class="mt-0.5 rounded border-gray-300 text-red-600 focus:ring-red-600">
                 <input type="checkbox" name="is_insurance" value="1" x-model="isInsurance"
                        @change="if(isInsurance && !description.trim()) { applyInsuranceTemplate(); }"
                        class="mt-0.5 rounded border-gray-300 text-red-600 focus:ring-red-600">

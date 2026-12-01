@@ -12,10 +12,10 @@ class DashboardController extends Controller
 {
     public function index(): View
     {
-        $totalVehicles = Vehicle::count();
-        $rentedVehicles = Vehicle::where('status', 'rented')->count();
-        $availableVehicles = Vehicle::where('status', 'available')->count();
-        $maintenanceVehicles = Vehicle::where('status', 'maintenance')->count();
+        $totalVehicles = (int) Vehicle::sum('units_count');
+        $rentedVehicles = Booking::where('status', 'rented')->count();
+        $maintenanceVehicles = (int) Vehicle::where('status', 'maintenance')->sum('units_count');
+        $availableVehicles = max(0, $totalVehicles - $rentedVehicles - $maintenanceVehicles);
 
         $activeBookingsCount = Booking::whereIn('status', ['confirmed', 'rented'])->count();
         $pendingReviewCount = Booking::where('status', 'payment_submitted')->count();

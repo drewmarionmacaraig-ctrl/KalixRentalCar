@@ -22,6 +22,7 @@ class Vehicle extends Model
         'seats',
         'fuel_type',
         'daily_rate',
+        'units_count',
         'status',
         'is_featured',
         'description',
@@ -31,6 +32,7 @@ class Vehicle extends Model
     protected $casts = [
         'seats' => 'integer',
         'daily_rate' => 'decimal:2',
+        'units_count' => 'integer',
         'is_featured' => 'boolean',
     ];
 

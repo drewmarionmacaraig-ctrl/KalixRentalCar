@@ -15,7 +15,9 @@ class VehicleController extends Controller
 {
     public function index(Request $request): View
     {
-        $query = Vehicle::query()->orderBy('name');
+        $query = Vehicle::query()
+            ->withCount(['bookings as rented_units_count' => fn ($q) => $q->where('status', 'rented')])
+            ->orderBy('name');
 
         if ($request->filled('status')) {
             $query->where('status', $request->string('status')->toString());
@@ -44,6 +46,7 @@ class VehicleController extends Controller
                 'year' => '2025-2026',
                 'category' => 'Hatchback',
                 'fuel_type' => 'Gasoline',
+                'units_count' => 1,
             ]),
         ], $this->getFormOptions()));
     }
@@ -132,6 +135,7 @@ class VehicleController extends Controller
             'category' => ['required', 'string', 'max:40'],
             'fuel_type' => ['required', 'string', 'max:30'],
             'daily_rate' => ['required', 'numeric', 'min:100'],
+            'units_count' => ['required', 'integer', 'min:1', 'max:100'],
             'status' => ['required', 'in:available,rented,maintenance'],
             'description' => ['nullable', 'string', 'max:2000'],
             'primary_image' => ['nullable', 'image', 'max:5120'],

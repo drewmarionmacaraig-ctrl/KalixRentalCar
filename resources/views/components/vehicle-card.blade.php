@@ -44,6 +44,11 @@
                         {{ $vehicle->transmission }}
                     </span>
                 @endif
+                @if(($vehicle->units_count ?? 1) > 1)
+                    <span class="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-md font-semibold">
+                        {{ $vehicle->units_count }} units
+                    </span>
+                @endif
             </div>
         </div>
 

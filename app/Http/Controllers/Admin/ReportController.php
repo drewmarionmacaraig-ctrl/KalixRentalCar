@@ -19,8 +19,8 @@ class ReportController extends Controller
         $totalBookings = Booking::whereIn('status', $validStatuses)->count();
         $avgDuration = round((float) Booking::whereIn('status', $validStatuses)->avg('total_days'), 1);
 
-        $totalVehicles = max(1, Vehicle::count());
-        $rentedVehicles = Vehicle::where('status', 'rented')->count();
+        $totalVehicles = max(1, (int) Vehicle::sum('units_count'));
+        $rentedVehicles = Booking::where('status', 'rented')->count();
         $utilization = round(($rentedVehicles / $totalVehicles) * 100, 1);
 
         $monthlyRevenue = Booking::whereIn('status', $validStatuses)

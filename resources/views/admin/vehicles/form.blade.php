@@ -88,7 +88,11 @@
                     <label class="block text-xs font-semibold text-gray-700 mb-1">Daily Rate (₱) *</label>
                     <input type="number" name="daily_rate" value="{{ old('daily_rate', $vehicle->daily_rate) }}" required min="100" step="50" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-600 focus:ring-red-600">
                 </div>
-                <div class="sm:col-span-2">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Number of Units *</label>
+                    <input type="number" name="units_count" value="{{ old('units_count', $vehicle->units_count ?? 1) }}" required min="1" max="100" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-600 focus:ring-red-600">
+                </div>
+                <div>
                     <label class="block text-xs font-semibold text-gray-700 mb-1">Status *</label>
                     <select name="status" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-600 focus:ring-red-600">
                         <option value="available" @selected(old('status', $vehicle->status) === 'available')>Available</option>

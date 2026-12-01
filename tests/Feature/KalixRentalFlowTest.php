@@ -217,22 +217,82 @@ class KalixRentalFlowTest extends TestCase
             ->assertRedirect(route('admin.vehicles.index'));
         $this->assertDatabaseMissing('vehicles', ['id' => $vehicle->id]);
 
-        // Creating a vehicle with the simplified 4 fields (Display Name, Model, Class, Fuel)
+        // Creating a vehicle with Display Name, Model, Class, Fuel, and Units
         $this->post(route('admin.vehicles.store'), [
-            'name' => 'Toyota Wigo CVT AT',
+            'name' => 'Toyota Wigo CVT AT Unit Test',
             'year' => '2025-2026',
             'category' => 'Hatchback',
             'fuel_type' => 'Gasoline',
             'daily_rate' => 1500,
+            'units_count' => 2,
             'status' => 'available',
         ])->assertRedirect(route('admin.vehicles.index'));
 
         $this->assertDatabaseHas('vehicles', [
-            'name' => 'Toyota Wigo CVT AT',
+            'name' => 'Toyota Wigo CVT AT Unit Test',
             'year' => '2025-2026',
             'category' => 'Hatchback',
             'fuel_type' => 'Gasoline',
+            'units_count' => 2,
         ]);
+
+        // Multi-unit availability: 2 overlapping bookings succeed; 3rd is blocked
+        $multiVehicle = Vehicle::where('name', 'Toyota Wigo CVT AT Unit Test')->firstOrFail();
+        $availability = app(\App\Services\AvailabilityService::class);
+        $p = now()->addDays(30)->setTime(9, 0);
+        $r = now()->addDays(32)->setTime(9, 0);
+
+        Booking::create([
+            'booking_code' => 'KLX-UNIT-001',
+            'vehicle_id' => $multiVehicle->id,
+            'renter_name' => 'Unit One',
+            'contact_no' => '0917-100-0001',
+            'drivers_license_no' => 'DL-U1',
+            'government_id_no' => 'ID-U1',
+            'primary_driver_name' => 'Unit One',
+            'primary_driver_license' => 'DL-U1',
+            'pickup_datetime' => $p,
+            'return_datetime' => $r,
+            'pickup_location' => 'PPS',
+            'return_location' => 'PPS',
+            'daily_rate_snapshot' => 1500,
+            'total_days' => 2,
+            'base_amount' => 3000,
+            'total_amount' => 3000,
+            'down_payment_amount' => 1500,
+            'remaining_balance' => 1500,
+            'payment_option' => 'down_payment',
+            'payment_method' => 'gcash',
+            'status' => 'confirmed',
+        ]);
+
+        $this->assertTrue($availability->isVehicleAvailable($multiVehicle, $p, $r));
+
+        Booking::create([
+            'booking_code' => 'KLX-UNIT-002',
+            'vehicle_id' => $multiVehicle->id,
+            'renter_name' => 'Unit Two',
+            'contact_no' => '0917-100-0002',
+            'drivers_license_no' => 'DL-U2',
+            'government_id_no' => 'ID-U2',
+            'primary_driver_name' => 'Unit Two',
+            'primary_driver_license' => 'DL-U2',
+            'pickup_datetime' => $p,
+            'return_datetime' => $r,
+            'pickup_location' => 'PPS',
+            'return_location' => 'PPS',
+            'daily_rate_snapshot' => 1500,
+            'total_days' => 2,
+            'base_amount' => 3000,
+            'total_amount' => 3000,
+            'down_payment_amount' => 1500,
+            'remaining_balance' => 1500,
+            'payment_option' => 'down_payment',
+            'payment_method' => 'gcash',
+            'status' => 'confirmed',
+        ]);
+
+        $this->assertFalse($availability->isVehicleAvailable($multiVehicle, $p, $r));
     }
 
     public function test_vehicle_specific_addons_and_premium_insurance_contract_flow(): void
