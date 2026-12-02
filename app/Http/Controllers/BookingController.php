@@ -21,8 +21,12 @@ use Illuminate\View\View;
 
 class BookingController extends Controller
 {
-    public function checkout(Request $request, Vehicle $vehicle, PricingService $pricingService): View
-    {
+    public function checkout(
+        Request $request,
+        Vehicle $vehicle,
+        PricingService $pricingService,
+        AvailabilityService $availabilityService
+    ): View {
         $addons = Addon::active()
             ->forVehicle($vehicle)
             ->orderByDesc('is_insurance')
@@ -31,12 +35,10 @@ class BookingController extends Controller
         $settings = PaymentSetting::current();
         $paymentMethods = PaymentMethod::enabled()->orderBy('sort_order')->orderBy('id')->get();
 
-        $pickup = $request->filled('pickup_datetime')
-            ? Carbon::parse($request->input('pickup_datetime'))
-            : now()->addDay()->setTime(9, 0);
-        $return = $request->filled('return_datetime')
-            ? Carbon::parse($request->input('return_datetime'))
-            : now()->addDays(3)->setTime(9, 0);
+        $pickup = $availabilityService->parseDateTime($request->input('pickup_datetime'))
+            ?? now()->addDay()->setTime(9, 0);
+        $return = $availabilityService->parseDateTime($request->input('return_datetime'))
+            ?? now()->addDays(3)->setTime(9, 0);
 
         if ($return->lte($pickup)) {
             $return = $pickup->copy()->addDay();
@@ -59,6 +61,12 @@ class BookingController extends Controller
             $settings
         );
 
+        $availability = $availabilityService->getLiveWindowAvailability(
+            $vehicle,
+            $pickup->format('Y-m-d\TH:i'),
+            $return->format('Y-m-d\TH:i')
+        );
+
         return view('booking.checkout', [
             'vehicle' => $vehicle,
             'addons' => $addons,
@@ -68,6 +76,7 @@ class BookingController extends Controller
             'return' => $return,
             'selectedAddonIds' => $selectedAddonIds->all(),
             'breakdown' => $breakdown,
+            'availability' => $availability,
         ]);
     }
 
@@ -230,28 +239,54 @@ class BookingController extends Controller
         ]);
     }
 
-    public function submitPayment(Request $request, Booking $booking): RedirectResponse
-    {
+    public function submitPayment(
+        Request $request,
+        Booking $booking,
+        AvailabilityService $availabilityService
+    ): RedirectResponse {
         $validated = $request->validate([
             'reference_number' => ['required', 'string', 'max:100'],
             'proof_image' => ['required', 'image', 'max:5120'],
         ]);
 
-        $path = $request->file('proof_image')->store('payment-proofs', 'public');
+        $submitted = DB::transaction(function () use ($request, $validated, $booking, $availabilityService) {
+            $lockedVehicle = Vehicle::where('id', $booking->vehicle_id)->lockForUpdate()->firstOrFail();
 
-        BookingPayment::create([
-            'booking_id' => $booking->id,
-            'payment_type' => $booking->payment_option === 'full' ? 'full' : 'down_payment',
-            'payment_method' => $booking->payment_method,
-            'amount' => $booking->amount_due_now,
-            'reference_number' => $validated['reference_number'],
-            'proof_image_path' => $path,
-            'status' => 'pending',
-        ]);
+            if (! $availabilityService->isVehicleAvailable(
+                $lockedVehicle,
+                $booking->pickup_datetime,
+                $booking->return_datetime,
+                $booking->id
+            )) {
+                return false;
+            }
 
-        $booking->update([
-            'status' => 'payment_submitted',
-        ]);
+            $path = $request->file('proof_image')->store('payment-proofs', 'public');
+
+            BookingPayment::create([
+                'booking_id' => $booking->id,
+                'payment_type' => $booking->payment_option === 'full' ? 'full' : 'down_payment',
+                'payment_method' => $booking->payment_method,
+                'amount' => $booking->amount_due_now,
+                'reference_number' => $validated['reference_number'],
+                'proof_image_path' => $path,
+                'status' => 'pending',
+            ]);
+
+            $booking->update([
+                'status' => 'payment_submitted',
+            ]);
+
+            return true;
+        });
+
+        if (! $submitted) {
+            return back()
+                ->withInput()
+                ->withErrors([
+                    'proof_image' => 'All units for this vehicle are already booked for your selected dates. Please choose different dates or another vehicle.',
+                ]);
+        }
 
         return redirect()->route('booking.confirmation', $booking);
     }

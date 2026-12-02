@@ -16,7 +16,10 @@ class VehicleController extends Controller
     public function index(Request $request): View
     {
         $query = Vehicle::query()
-            ->withCount(['bookings as rented_units_count' => fn ($q) => $q->where('status', 'rented')])
+            ->withCount([
+                'bookings as rented_units_count' => fn ($q) => $q->where('status', 'rented'),
+                'bookings as reserved_units_count' => fn ($q) => $q->whereIn('status', ['payment_submitted', 'confirmed']),
+            ])
             ->orderBy('name');
 
         if ($request->filled('status')) {

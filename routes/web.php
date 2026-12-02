@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/vehicles', [CatalogController::class, 'index'])->name('catalog.index');
 Route::get('/vehicles/{vehicle:slug}', [CatalogController::class, 'show'])->name('catalog.show');
+Route::get('/vehicles/{vehicle:slug}/availability', [CatalogController::class, 'availability'])->name('catalog.availability');
 
 Route::get('/inquiry', [InquiryController::class, 'create'])->name('inquiry.create');
 Route::post('/inquiry', [InquiryController::class, 'store'])->name('inquiry.store');

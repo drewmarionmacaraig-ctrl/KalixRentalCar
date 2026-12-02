@@ -419,4 +419,150 @@ class KalixRentalFlowTest extends TestCase
             );
         }
     }
+
+    public function test_live_unit_availability_across_catalog_detail_checkout_payment_and_admin(): void
+    {
+        Storage::fake('public');
+
+        $wigo = Vehicle::where('name', 'Toyota Wigo CVT AT')->firstOrFail();
+        $jimny = Vehicle::where('name', 'Jimny 3 door')->firstOrFail();
+        $admin = User::where('email', 'admin@kalixrental.ph')->firstOrFail();
+
+        $pickup = now()->addDays(40)->setTime(9, 0);
+        $return = now()->addDays(42)->setTime(9, 0);
+        $pickupStr = $pickup->format('Y-m-d\TH:i');
+        $returnStr = $return->format('Y-m-d\TH:i');
+
+        // 1. Live availability JSON endpoint reflects full fleet initially & rejects invalid date order
+        $this->getJson(route('catalog.availability', [
+            'vehicle' => $wigo,
+            'pickup_datetime' => $pickupStr,
+            'return_datetime' => $returnStr,
+        ]))->assertOk()->assertJson([
+            'valid_dates' => true,
+            'total_units' => 7,
+            'booked_units' => 0,
+            'available_units' => 7,
+            'is_available' => true,
+        ]);
+
+        $this->getJson(route('catalog.availability', [
+            'vehicle' => $wigo,
+            'pickup_datetime' => $returnStr,
+            'return_datetime' => $pickupStr,
+        ]))->assertOk()->assertJson([
+            'valid_dates' => false,
+            'available_units' => 0,
+            'is_available' => false,
+        ]);
+
+        // 2. One rented + one confirmed booking reduces Wigo availability from 7 to 5 for overlapping dates
+        $this->makeTestBooking($wigo, $pickup, $return, 'rented', 'KLX-LIVE-001');
+        $this->makeTestBooking($wigo, $pickup->copy()->addHours(2), $return->copy()->subHours(2), 'confirmed', 'KLX-LIVE-002');
+
+        $this->getJson(route('catalog.availability', [
+            'vehicle' => $wigo,
+            'pickup_datetime' => $pickupStr,
+            'return_datetime' => $returnStr,
+        ]))->assertOk()->assertJson([
+            'valid_dates' => true,
+            'total_units' => 7,
+            'booked_units' => 2,
+            'available_units' => 5,
+            'is_available' => true,
+        ]);
+
+        $this->get(route('catalog.index', [
+            'pickup_datetime' => $pickupStr,
+            'return_datetime' => $returnStr,
+            'search' => 'Toyota Wigo CVT AT',
+        ]))->assertOk()->assertSee('5 of 7 units available');
+
+        $this->get(route('catalog.show', [
+            'vehicle' => $wigo,
+            'pickup_datetime' => $pickupStr,
+            'return_datetime' => $returnStr,
+        ]))->assertOk()->assertSee('5 of 7 units')->assertSee('5 of 7 units available for these dates');
+
+        $this->get(route('booking.checkout', [
+            'vehicle' => $wigo,
+            'pickup_datetime' => $pickupStr,
+            'return_datetime' => $returnStr,
+        ]))->assertOk()->assertSee('5 of 7 units available for these dates');
+
+        // Different non-overlapping dates still show all 7 units
+        $this->getJson(route('catalog.availability', [
+            'vehicle' => $wigo,
+            'pickup_datetime' => now()->addDays(50)->setTime(9, 0)->format('Y-m-d\TH:i'),
+            'return_datetime' => now()->addDays(52)->setTime(9, 0)->format('Y-m-d\TH:i'),
+        ]))->assertOk()->assertJson([
+            'available_units' => 7,
+            'booked_units' => 0,
+        ]);
+
+        // 3. Payment submission re-checks last-unit lock between concurrent pending_payment checkouts
+        $pendingA = $this->makeTestBooking($jimny, $pickup, $return, 'pending_payment', 'KLX-RACE-001');
+        $pendingB = $this->makeTestBooking($jimny, $pickup, $return, 'pending_payment', 'KLX-RACE-002');
+
+        $this->post(route('booking.payment.submit', $pendingA), [
+            'reference_number' => 'REF-A',
+            'proof_image' => UploadedFile::fake()->image('proof-a.jpg'),
+        ])->assertRedirect(route('booking.confirmation', $pendingA));
+
+        $this->assertEquals('payment_submitted', $pendingA->fresh()->status);
+
+        $this->post(route('booking.payment.submit', $pendingB), [
+            'reference_number' => 'REF-B',
+            'proof_image' => UploadedFile::fake()->image('proof-b.jpg'),
+        ])->assertSessionHasErrors('proof_image');
+
+        $this->assertEquals('pending_payment', $pendingB->fresh()->status);
+
+        // Fully booked 1-unit Jimny shows 0 of 1 on detail & catalog for those dates
+        $this->get(route('catalog.show', [
+            'vehicle' => $jimny,
+            'pickup_datetime' => $pickupStr,
+            'return_datetime' => $returnStr,
+        ]))->assertOk()->assertSee('Fully booked for these dates (0 of 1 unit available).');
+
+        // 4. Admin fleet table shows live avail, rented, and reserved counts
+        $this->actingAs($admin)
+            ->get(route('admin.vehicles.index', ['search' => 'Toyota Wigo CVT AT']))
+            ->assertOk()
+            ->assertSee('6 avail')
+            ->assertSee('1 rented')
+            ->assertSee('1 reserved');
+    }
+
+    private function makeTestBooking(
+        Vehicle $vehicle,
+        \Carbon\Carbon $pickup,
+        \Carbon\Carbon $return,
+        string $status,
+        string $code
+    ): Booking {
+        return Booking::create([
+            'booking_code' => $code,
+            'vehicle_id' => $vehicle->id,
+            'renter_name' => 'Tester ' . $code,
+            'contact_no' => '0917-000-0000',
+            'drivers_license_no' => 'DL-' . $code,
+            'government_id_no' => 'ID-' . $code,
+            'primary_driver_name' => 'Tester ' . $code,
+            'primary_driver_license' => 'DL-' . $code,
+            'pickup_datetime' => $pickup,
+            'return_datetime' => $return,
+            'pickup_location' => 'PPS',
+            'return_location' => 'PPS',
+            'daily_rate_snapshot' => $vehicle->daily_rate,
+            'total_days' => 2,
+            'base_amount' => (float) $vehicle->daily_rate * 2,
+            'total_amount' => (float) $vehicle->daily_rate * 2,
+            'down_payment_amount' => (float) $vehicle->daily_rate,
+            'remaining_balance' => (float) $vehicle->daily_rate,
+            'payment_option' => 'down_payment',
+            'payment_method' => 'gcash',
+            'status' => $status,
+        ]);
+    }
 }

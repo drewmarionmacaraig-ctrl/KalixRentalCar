@@ -3,11 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\Vehicle;
+use App\Services\AvailabilityService;
 use Illuminate\View\View;
 
 class HomeController extends Controller
 {
-    public function index(): View
+    public function index(AvailabilityService $availabilityService): View
     {
         $featuredVehicles = Vehicle::query()
             ->where('status', '!=', 'maintenance')
@@ -15,6 +16,8 @@ class HomeController extends Controller
             ->orderBy('daily_rate')
             ->take(3)
             ->get();
+
+        $featuredVehicles = $availabilityService->attachAvailability($featuredVehicles);
 
         $categories = Vehicle::query()->distinct()->orderBy('category')->pluck('category');
 

@@ -7,6 +7,7 @@ use App\Models\PaymentSetting;
 use App\Models\Vehicle;
 use App\Services\AvailabilityService;
 use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -48,18 +49,13 @@ class CatalogController extends Controller
 
         $vehicles = $query->get();
 
-        $pickup = $request->filled('pickup_datetime') ? Carbon::parse($request->input('pickup_datetime')) : null;
-        $return = $request->filled('return_datetime') ? Carbon::parse($request->input('return_datetime')) : null;
+        $pickup = $availabilityService->parseDateTime($request->input('pickup_datetime'));
+        $return = $availabilityService->parseDateTime($request->input('return_datetime'));
 
-        if ($pickup && $return && $return->gt($pickup)) {
-            $vehicles = $vehicles->map(function (Vehicle $vehicle) use ($availabilityService, $pickup, $return) {
-                $vehicle->setAttribute('is_available_for_dates', $availabilityService->isVehicleAvailable($vehicle, $pickup, $return));
-                return $vehicle;
-            });
+        $vehicles = $availabilityService->attachAvailability($vehicles, $pickup, $return);
 
-            if ($request->boolean('available_only')) {
-                $vehicles = $vehicles->filter(fn (Vehicle $v) => $v->getAttribute('is_available_for_dates'));
-            }
+        if ($pickup && $return && $return->gt($pickup) && $request->boolean('available_only')) {
+            $vehicles = $vehicles->filter(fn (Vehicle $v) => (bool) $v->getAttribute('is_available_for_dates'));
         }
 
         $categories = Vehicle::query()->distinct()->orderBy('category')->pluck('category');
@@ -74,7 +70,7 @@ class CatalogController extends Controller
         ]);
     }
 
-    public function show(Request $request, Vehicle $vehicle): View
+    public function show(Request $request, Vehicle $vehicle, AvailabilityService $availabilityService): View
     {
         $vehicle->load('images');
         $addons = Addon::active()
@@ -84,12 +80,29 @@ class CatalogController extends Controller
             ->get();
         $paymentSettings = PaymentSetting::current();
 
+        $prefillPickup = $request->input('pickup_datetime') ?: now()->addDay()->setTime(9, 0)->format('Y-m-d\TH:i');
+        $prefillReturn = $request->input('return_datetime') ?: now()->addDays(3)->setTime(9, 0)->format('Y-m-d\TH:i');
+        $availability = $availabilityService->getLiveWindowAvailability($vehicle, $prefillPickup, $prefillReturn);
+
         return view('catalog.show', [
             'vehicle' => $vehicle,
             'addons' => $addons,
             'paymentSettings' => $paymentSettings,
-            'prefillPickup' => $request->input('pickup_datetime', now()->addDay()->setTime(9, 0)->format('Y-m-d\TH:i')),
-            'prefillReturn' => $request->input('return_datetime', now()->addDays(3)->setTime(9, 0)->format('Y-m-d\TH:i')),
+            'prefillPickup' => $prefillPickup,
+            'prefillReturn' => $prefillReturn,
+            'availability' => $availability,
         ]);
+    }
+
+    /**
+     * Return live unit availability JSON for a vehicle and date/time window.
+     */
+    public function availability(Request $request, Vehicle $vehicle, AvailabilityService $availabilityService): JsonResponse
+    {
+        return response()->json($availabilityService->getLiveWindowAvailability(
+            $vehicle,
+            $request->input('pickup_datetime'),
+            $request->input('return_datetime')
+        ));
     }
 }

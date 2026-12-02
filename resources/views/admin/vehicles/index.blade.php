@@ -42,7 +42,9 @@
                     @foreach($vehicles as $v)
                         @php
                             $totalUnits = max(1, (int) ($v->units_count ?? 1));
-                            $availUnits = max(0, $totalUnits - (int) ($v->rented_units_count ?? 0));
+                            $rentedUnits = (int) ($v->rented_units_count ?? 0);
+                            $reservedUnits = (int) ($v->reserved_units_count ?? 0);
+                            $availUnits = $v->status === 'maintenance' ? 0 : max(0, $totalUnits - $rentedUnits);
                         @endphp
                         <tr class="hover:bg-gray-50">
                             <td class="px-5 py-3">
@@ -57,8 +59,18 @@
                             <td class="px-5 py-3">
                                 <span class="font-bold text-gray-950">{{ $totalUnits }}</span>
                                 <span class="text-gray-500">{{ Str::plural('unit', $totalUnits) }}</span>
-                                @if(($v->rented_units_count ?? 0) > 0)
-                                    <div class="text-[11px] text-gray-400">{{ $availUnits }} avail</div>
+                                @if($v->status === 'maintenance')
+                                    <div class="text-[11px] text-red-600 font-medium">Maintenance</div>
+                                @elseif($rentedUnits > 0 || $reservedUnits > 0)
+                                    <div class="text-[11px] space-x-1.5 mt-0.5">
+                                        <span class="{{ $availUnits > 0 ? 'text-emerald-700' : 'text-red-600' }} font-medium">{{ $availUnits }} avail</span>
+                                        @if($rentedUnits > 0)
+                                            <span class="text-blue-600">&bull; {{ $rentedUnits }} rented</span>
+                                        @endif
+                                        @if($reservedUnits > 0)
+                                            <span class="text-amber-700">&bull; {{ $reservedUnits }} reserved</span>
+                                        @endif
+                                    </div>
                                 @endif
                             </td>
                             <td class="px-5 py-3 font-bold text-gray-950">₱{{ number_format((float) $v->daily_rate, 0) }}</td>

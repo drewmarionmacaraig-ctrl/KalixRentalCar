@@ -1,11 +1,19 @@
 @props(['vehicle', 'pickup' => null, 'return' => null])
 
 @php
+    $totalUnits = (int) ($vehicle->getAttribute('total_units_count') ?? max(1, (int) ($vehicle->units_count ?? 1)));
+    $availUnits = (int) ($vehicle->getAttribute('available_units_count') ?? (($vehicle->status === 'maintenance' || $vehicle->status === 'rented') ? 0 : $totalUnits));
     $isDateAvailable = $vehicle->getAttribute('is_available_for_dates');
     $effectiveStatus = $vehicle->status;
-    if ($isDateAvailable === false && $effectiveStatus === 'available') {
-        $effectiveStatus = 'rented';
+
+    if ($vehicle->status !== 'maintenance') {
+        if ($isDateAvailable === true) {
+            $effectiveStatus = 'available';
+        } elseif ($isDateAvailable === false || $availUnits <= 0) {
+            $effectiveStatus = 'rented';
+        }
     }
+
     $queryParams = array_filter([
         'pickup_datetime' => $pickup?->format('Y-m-d\TH:i'),
         'return_datetime' => $return?->format('Y-m-d\TH:i'),
@@ -44,10 +52,20 @@
                         {{ $vehicle->transmission }}
                     </span>
                 @endif
-                @if(($vehicle->units_count ?? 1) > 1)
-                    <span class="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-md font-semibold">
-                        {{ $vehicle->units_count }} units
-                    </span>
+                @if($vehicle->status !== 'maintenance')
+                    @if($availUnits <= 0)
+                        <span class="inline-flex items-center gap-1 bg-red-50 text-red-700 px-2.5 py-1 rounded-md font-semibold">
+                            0 of {{ $totalUnits }} {{ Str::plural('unit', $totalUnits) }} available
+                        </span>
+                    @elseif($availUnits === 1 && $totalUnits > 1)
+                        <span class="inline-flex items-center gap-1 bg-amber-50 text-amber-800 px-2.5 py-1 rounded-md font-semibold">
+                            1 of {{ $totalUnits }} left
+                        </span>
+                    @else
+                        <span class="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-md font-semibold">
+                            {{ $availUnits }} of {{ $totalUnits }} {{ Str::plural('unit', $totalUnits) }} available
+                        </span>
+                    @endif
                 @endif
             </div>
         </div>

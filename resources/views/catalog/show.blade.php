@@ -56,13 +56,27 @@
                                     ['Model', $vehicle->year ?: 'N/A'],
                                     ['Class', $vehicle->category],
                                     ['Fuel', $vehicle->fuel_type],
-                                    ['Fleet Units', ($vehicle->units_count ?? 1) . ' ' . Str::plural('unit', $vehicle->units_count ?? 1)],
                                 ] as [$label, $val])
                                     <div class="bg-[#F8F9FA] rounded-xl border border-gray-200 p-3">
                                         <div class="text-[11px] font-medium text-gray-500">{{ $label }}</div>
                                         <div class="text-sm font-bold text-gray-950 mt-0.5">{{ $val }}</div>
                                     </div>
                                 @endforeach
+
+                                <div x-data="{
+                                        avail: {{ (int) ($availability['available_units'] ?? 0) }},
+                                        total: {{ (int) ($availability['total_units'] ?? max(1, (int) ($vehicle->units_count ?? 1))) }},
+                                        status: '{{ $vehicle->status }}'
+                                     }"
+                                     @availability-updated.window="avail = Number($event.detail.available_units ?? 0); total = Number($event.detail.total_units ?? total); status = $event.detail.status || status;"
+                                     class="bg-[#F8F9FA] rounded-xl border border-gray-200 p-3">
+                                    <div class="text-[11px] font-medium text-gray-500">Available Units</div>
+                                    <div class="text-sm font-bold mt-0.5"
+                                         :class="avail <= 0 || status === 'maintenance' ? 'text-red-600' : 'text-gray-950'"
+                                         x-text="avail + ' of ' + total + ' ' + (total === 1 ? 'unit' : 'units')">
+                                        {{ (int) ($availability['available_units'] ?? 0) }} of {{ (int) ($availability['total_units'] ?? max(1, (int) ($vehicle->units_count ?? 1))) }} {{ Str::plural('unit', (int) ($availability['total_units'] ?? 1)) }}
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
@@ -82,9 +96,18 @@
                 <div class="lg:col-span-5 lg:sticky lg:top-24">
                     <form action="{{ route('booking.checkout', $vehicle) }}" method="GET"
                         x-data="{
+                            ...window.kalixAvailabilityState({
+                                availabilityUrl: @js(route('catalog.availability', $vehicle)),
+                                vehicleStatus: @js($vehicle->status),
+                                pickup: '{{ $prefillPickup }}',
+                                ret: '{{ $prefillReturn }}',
+                                totalUnits: {{ (int) $availability['total_units'] }},
+                                availableUnits: {{ (int) $availability['available_units'] }},
+                                isAvailable: {{ $availability['is_available'] ? 'true' : 'false' }},
+                                validDates: {{ $availability['valid_dates'] ? 'true' : 'false' }},
+                                dateError: @js($availability['error'] ?? ''),
+                            }),
                             dailyRate: {{ (float) $vehicle->daily_rate }},
-                            pickup: '{{ $prefillPickup }}',
-                            ret: '{{ $prefillReturn }}',
                             selectedAddons: [],
                             addons: @js($addons->map(fn($a) => ['id' => $a->id, 'name' => $a->name, 'type' => $a->pricing_type, 'price' => (float) $a->price])),
                             get days() {
@@ -126,6 +149,8 @@
                                 <input type="datetime-local" name="return_datetime" x-model="ret" required class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-600 focus:ring-red-600">
                             </div>
                         </div>
+
+                        <x-live-availability-banner :availability="$availability" :vehicle="$vehicle" />
 
                         @if($addons->isNotEmpty())
                             <div>
@@ -172,15 +197,16 @@
                             </div>
                         </div>
 
-                        @if($vehicle->status === 'maintenance')
-                            <button type="button" disabled class="w-full py-3 rounded-xl bg-gray-200 text-gray-500 font-semibold text-sm cursor-not-allowed">
-                                Currently Under Maintenance
-                            </button>
-                        @else
-                            <button type="submit" class="w-full py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-sm shadow-sm transition cursor-pointer">
-                                Book now
-                            </button>
-                        @endif
+                        <button
+                            type="submit"
+                            :disabled="!canBook()"
+                            :class="canBook() ? 'bg-red-600 hover:bg-red-700 text-white shadow-sm cursor-pointer' : 'bg-gray-200 text-gray-500 cursor-not-allowed'"
+                            class="w-full py-3 rounded-xl font-semibold text-sm transition"
+                        >
+                            <span x-text="vehicleStatus === 'maintenance' ? 'Currently Under Maintenance' : (!validDates ? 'Select Valid Rental Dates' : (availableUnits <= 0 ? 'Fully Booked for Selected Dates' : 'Book now'))">
+                                {{ $vehicle->status === 'maintenance' ? 'Currently Under Maintenance' : (($availability['available_units'] ?? 0) <= 0 ? 'Fully Booked for Selected Dates' : 'Book now') }}
+                            </span>
+                        </button>
 
                         <a href="{{ route('inquiry.create', ['vehicle_id' => $vehicle->id]) }}" class="block text-center text-xs font-semibold text-gray-600 hover:text-red-600 transition">
                             Have a question about this vehicle? Send an inquiry

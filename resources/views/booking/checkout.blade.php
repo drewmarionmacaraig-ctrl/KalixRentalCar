@@ -24,11 +24,20 @@
 
             <form action="{{ route('booking.checkout.store', $vehicle) }}" method="POST" enctype="multipart/form-data"
                 x-data="{
+                    ...window.kalixAvailabilityState({
+                        availabilityUrl: @js(route('catalog.availability', $vehicle)),
+                        vehicleStatus: @js($vehicle->status),
+                        pickup: '{{ old('pickup_datetime', $pickup->format('Y-m-d\TH:i')) }}',
+                        ret: '{{ old('return_datetime', $return->format('Y-m-d\TH:i')) }}',
+                        totalUnits: {{ (int) $availability['total_units'] }},
+                        availableUnits: {{ (int) $availability['available_units'] }},
+                        isAvailable: {{ $availability['is_available'] ? 'true' : 'false' }},
+                        validDates: {{ $availability['valid_dates'] ? 'true' : 'false' }},
+                        dateError: @js($availability['error'] ?? ''),
+                        refreshOnInit: {{ old('pickup_datetime') || old('return_datetime') ? 'true' : 'false' }},
+                    }),
                     dailyRate: {{ (float) $vehicle->daily_rate }},
-                    pickup: '{{ old('pickup_datetime', $pickup->format('Y-m-d\TH:i')) }}',
-                    ret: '{{ old('return_datetime', $return->format('Y-m-d\TH:i')) }}',
                     selectedAddons: @js(array_map('strval', (array) old('addons', $selectedAddonIds))),
-                    addons: @js($addons->map(fn($a) => ['id' => $a->id, 'name' => $a->name, 'type' => $a->pricing_type, 'price' => (float) $a->price])),
                     addons: @js($addons->map(fn($a) => ['id' => $a->id, 'name' => $a->name, 'type' => $a->pricing_type, 'price' => (float) $a->price, 'is_insurance' => (bool) $a->is_insurance])),
                     paymentOption: '{{ old('payment_option', 'down_payment') }}',
                     paymentMethod: '{{ old('payment_method', $paymentMethods->first()?->code ?? 'credit_card') }}',
@@ -169,6 +178,9 @@
                                 <label class="block text-xs font-semibold text-gray-700 mb-1">Return Date & Time *</label>
                                 <input type="datetime-local" name="return_datetime" x-model="ret" required class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-600 focus:ring-red-600">
                             </div>
+                            <div class="sm:col-span-2">
+                                <x-live-availability-banner :availability="$availability" :vehicle="$vehicle" />
+                            </div>
                             <div>
                                 <label class="block text-xs font-semibold text-gray-700 mb-1">Pickup Location *</label>
                                 <input type="text" name="pickup_location" value="{{ old('pickup_location', 'Foton Tagburos, Puerto Princesa') }}" required class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-600 focus:ring-red-600">
@@ -270,8 +282,13 @@
                         </div>
                     </div>
 
-                    <button type="submit" class="w-full py-3.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-sm shadow-sm transition cursor-pointer">
-                        Continue to Rental Agreement &rarr;
+                    <button type="submit"
+                        :disabled="!canBook()"
+                        :class="canBook() ? 'bg-red-600 hover:bg-red-700 text-white shadow-sm cursor-pointer' : 'bg-gray-200 text-gray-500 cursor-not-allowed'"
+                        class="w-full py-3.5 rounded-xl font-semibold text-sm transition">
+                        <span x-text="canBook() ? 'Continue to Rental Agreement →' : (vehicleStatus === 'maintenance' ? 'Currently Under Maintenance' : (!validDates ? 'Select Valid Rental Dates' : 'Fully Booked for Selected Dates'))">
+                            {{ $availability['available_units'] > 0 && $availability['valid_dates'] ? 'Continue to Rental Agreement →' : 'Fully Booked for Selected Dates' }}
+                        </span>
                     </button>
                 </div>
 
@@ -284,6 +301,11 @@
                             <div>
                                 <div class="font-bold text-gray-950 text-sm">{{ $vehicle->name }}</div>
                                 <div class="text-xs text-gray-500">{{ $vehicle->category }} &bull; {{ $vehicle->fuel_type }}</div>
+                                <div class="text-[11px] font-semibold mt-0.5"
+                                     :class="(!validDates || vehicleStatus === 'maintenance' || availableUnits <= 0) ? 'text-red-600' : 'text-emerald-700'"
+                                     x-text="availabilityMessage()">
+                                    {{ $availability['available_units'] }} of {{ $availability['total_units'] }} {{ Str::plural('unit', $availability['total_units']) }} available
+                                </div>
                             </div>
                         </div>
 
