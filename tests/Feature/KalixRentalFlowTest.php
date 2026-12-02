@@ -157,8 +157,8 @@ class KalixRentalFlowTest extends TestCase
         $this->get(route('admin.payment-settings.edit'))->assertOk();
         $this->get(route('admin.reports.index'))->assertOk();
 
-        // Create two consecutive bookings on the same vehicle to test extension conflict
-        $vehicle = Vehicle::where('status', 'available')->firstOrFail();
+        // Create two consecutive bookings on a single-unit vehicle to test extension conflict
+        $vehicle = Vehicle::where('name', 'Toyota Innova 2.8 E')->firstOrFail();
 
         $b1 = Booking::create([
             'booking_code' => 'KLX-TEST-1001',
@@ -396,5 +396,27 @@ class KalixRentalFlowTest extends TestCase
             ->assertRedirect(route('admin.addons.index'));
         $this->assertDatabaseMissing('addons', ['id' => $wigoInsurance->id]);
         $this->assertTrue($booking->fresh()->hasPremiumInsurance());
+    }
+
+    public function test_fleet_units_are_seven_except_byd_mg_and_jimny(): void
+    {
+        $singleUnitNames = [
+            'MG ZST AT w/ Sunroof',
+            'Jimny 3 door',
+            'Jimny 5 doors',
+            'BYD SEAL 5 w sunroof',
+        ];
+
+        $seededFleet = Vehicle::where('name', '!=', 'Toyota Innova 2.8 E')->get();
+        $this->assertCount(29, $seededFleet);
+
+        foreach ($seededFleet as $vehicle) {
+            $expected = in_array($vehicle->name, $singleUnitNames, true) ? 1 : 7;
+            $this->assertSame(
+                $expected,
+                (int) $vehicle->units_count,
+                "Expected {$vehicle->name} to have {$expected} unit(s)."
+            );
+        }
     }
 }
