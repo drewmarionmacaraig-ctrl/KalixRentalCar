@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Send an Inquiry — Kalix Car Rental Palawan')
+@section('meta_description', 'Contact KLX Affordable Cars for Rent in Foton Tagburos, Puerto Princesa for custom quotes, airport pickups, and long-term Palawan rentals.')
 
 @section('content')
     <div class="bg-[#F8F9FA] py-12">

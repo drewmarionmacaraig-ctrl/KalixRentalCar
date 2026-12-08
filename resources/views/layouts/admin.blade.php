@@ -3,6 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="theme-color" content="#0A0A0A">
     <title>@yield('title', 'Admin — Kalix Car Rental Palawan')</title>
     <link rel="icon" type="image/jpeg" href="{{ asset('images/kalix-icon.jpg') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])

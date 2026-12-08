@@ -44,11 +44,27 @@ class KalixRentalFlowTest extends TestCase
 
     public function test_public_pages_render_successfully(): void
     {
-        $this->get(route('home'))->assertOk()->assertSee('Drive more.');
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('Drive more.')
+            ->assertSee('rel="canonical"', false)
+            ->assertSee('rel="sitemap"', false)
+            ->assertSee('property="og:title"', false)
+            ->assertSee('property="og:image"', false)
+            ->assertSee('name="twitter:card"', false);
+
         $this->get(route('catalog.index'))->assertOk()->assertSee('Browse vehicles');
 
         $vehicle = Vehicle::where('status', 'available')->firstOrFail();
-        $this->get(route('catalog.show', $vehicle))->assertOk()->assertSee($vehicle->name);
+        $this->get(route('catalog.show', $vehicle))
+            ->assertOk()
+            ->assertSee($vehicle->name)
+            ->assertSee('content="' . $vehicle->image_url . '"', false);
+
+        $this->get(route('booking.checkout', $vehicle))
+            ->assertOk()
+            ->assertSee('<meta name="robots" content="noindex, nofollow">', false);
+
         $this->get(route('inquiry.create'))->assertOk()->assertSee('Send us an inquiry');
 
         $this->get(route('pages.terms'))->assertOk()->assertSee('Terms of Agreement');

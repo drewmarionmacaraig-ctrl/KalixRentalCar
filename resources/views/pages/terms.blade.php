@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Terms of Agreement — Kalix Car Rental Palawan')
+@section('meta_description', 'Read the Terms of Agreement, driver eligibility, payment rules, insurance liability, and return policy for KLX Affordable Cars for Rent – Palawan.')
 
 @section('content')
     <div class="bg-[#F8F9FA] py-12">

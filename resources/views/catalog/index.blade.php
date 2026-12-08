@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Browse Vehicles — Kalix Car Rental Palawan')
+@section('meta_description', 'Browse our full Puerto Princesa & Palawan rental fleet—Honda motorcycles, Wigo, Vios, Innova, Fortuner, Hiace vans, Hilux, Jimny, and BYD Seal 5.')
 
 @section('content')
     <div class="bg-[#F8F9FA] min-h-screen py-10">

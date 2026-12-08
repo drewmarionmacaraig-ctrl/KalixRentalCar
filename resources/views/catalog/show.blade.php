@@ -1,6 +1,8 @@
 @extends('layouts.app')
 
 @section('title', $vehicle->name . ' — Kalix Car Rental Palawan')
+@section('meta_description', "Rent {$vehicle->name} ({$vehicle->category}, {$vehicle->fuel_type}) for ₱" . number_format((float) $vehicle->daily_rate, 0) . '/day in Puerto Princesa, Palawan with live unit availability.')
+@section('meta_image', $vehicle->image_url)
 
 @section('content')
     @php

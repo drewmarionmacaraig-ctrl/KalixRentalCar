@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Site Map — Kalix Car Rental Palawan')
+@section('meta_description', 'Browse all public pages, legal policies, and available rental vehicles on Kalix Car Rental Palawan.')
 
 @section('content')
     <div class="bg-[#F8F9FA] py-12">

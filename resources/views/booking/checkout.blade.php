@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Reserve ' . $vehicle->name . ' — Kalix Car Rental Palawan')
+@section('meta_robots', 'noindex, nofollow')
 
 @section('content')
     <x-booking-stepper :currentStep="1" />

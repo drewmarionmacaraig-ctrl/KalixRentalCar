@@ -1,10 +1,42 @@
 <!DOCTYPE html>
 <html lang="en">
+@php
+    $metaTitle = trim($__env->yieldContent('title')) ?: 'Kalix Car Rental Palawan — Drive More, Explore More';
+    $metaDescription = trim($__env->yieldContent('meta_description'))
+        ?: 'Affordable, clean self-drive and chauffeur-driven cars, SUVs, vans, pickups, and motorcycles for rent in Puerto Princesa and Palawan.';
+    $metaImage = trim($__env->yieldContent('meta_image')) ?: asset('images/kalix-logo.jpg');
+    $canonicalUrl = trim($__env->yieldContent('canonical')) ?: url()->current();
+    $metaRobots = trim($__env->yieldContent('meta_robots')) ?: 'index, follow';
+    $ogType = trim($__env->yieldContent('og_type')) ?: 'website';
+@endphp
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>@yield('title', 'Kalix Car Rental Palawan — Drive More, Explore More')</title>
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title>{{ $metaTitle }}</title>
+    <meta name="description" content="{{ $metaDescription }}">
+    <meta name="robots" content="{{ $metaRobots }}">
+    <meta name="theme-color" content="#DC2626">
+    <link rel="canonical" href="{{ $canonicalUrl }}">
+    <link rel="sitemap" type="application/xml" title="Sitemap" href="{{ route('sitemap.xml') }}">
+
+    {{-- Open Graph / Meta Link Preview --}}
+    <meta property="og:site_name" content="Kalix Car Rental Palawan">
+    <meta property="og:type" content="{{ $ogType }}">
+    <meta property="og:title" content="{{ $metaTitle }}">
+    <meta property="og:description" content="{{ $metaDescription }}">
+    <meta property="og:url" content="{{ $canonicalUrl }}">
+    <meta property="og:image" content="{{ $metaImage }}">
+    <meta property="og:locale" content="en_PH">
+
+    {{-- Twitter / X Link Preview --}}
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ $metaTitle }}">
+    <meta name="twitter:description" content="{{ $metaDescription }}">
+    <meta name="twitter:image" content="{{ $metaImage }}">
+
     <link rel="icon" type="image/jpeg" href="{{ asset('images/kalix-icon.jpg') }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/kalix-icon.jpg') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen flex flex-col bg-white text-gray-900">

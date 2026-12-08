@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Kalix Car Rental Palawan — Drive More, Explore More')
+@section('meta_description', 'Rent inspected sedans, hatchbacks, SUVs, vans, pickups, and motorcycles in Puerto Princesa & Palawan with live unit availability and digital contracts.')
 
 @section('content')
     {{-- Dark Hero Section --}}

@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Reservation Received — ' . $booking->booking_code)
+@section('meta_robots', 'noindex, nofollow')
 
 @section('content')
     <x-booking-stepper :currentStep="4" />

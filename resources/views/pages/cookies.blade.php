@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Cookies Policy — Kalix Car Rental Palawan')
+@section('meta_description', 'Information about essential session and CSRF cookies used on Kalix Car Rental Palawan.')
 
 @section('content')
     <div class="bg-[#F8F9FA] py-12">

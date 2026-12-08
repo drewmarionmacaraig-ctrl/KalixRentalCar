@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Data Privacy Policy — Kalix Car Rental Palawan')
+@section('meta_description', 'Learn how KLX Affordable Cars for Rent – Palawan collects, secures, and handles renter IDs, licenses, and booking details.')
 
 @section('content')
     <div class="bg-[#F8F9FA] py-12">
