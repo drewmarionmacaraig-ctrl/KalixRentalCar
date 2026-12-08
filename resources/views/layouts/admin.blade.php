@@ -31,6 +31,7 @@
                     ['route' => 'admin.inquiries.index', 'match' => 'admin.inquiries.*', 'label' => 'Inquiries'],
                     ['route' => 'admin.addons.index', 'match' => 'admin.addons.*', 'label' => 'Add-ons'],
                     ['route' => 'admin.payment-settings.edit', 'match' => 'admin.payment-settings.*', 'label' => 'Payment settings'],
+                    ['route' => 'admin.telegram-settings.edit', 'match' => 'admin.telegram-settings.*', 'label' => 'Telegram alerts'],
                     ['route' => 'admin.reports.index', 'match' => 'admin.reports.*', 'label' => 'Reports'],
                 ];
             @endphp

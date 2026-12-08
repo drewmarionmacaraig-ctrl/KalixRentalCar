@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\InquiryController as AdminInquiryController;
 use App\Http\Controllers\Admin\PaymentSettingController as AdminPaymentSettingController;
 use App\Http\Controllers\Admin\ReportController as AdminReportController;
+use App\Http\Controllers\Admin\TelegramSettingController as AdminTelegramSettingController;
 use App\Http\Controllers\Admin\VehicleController as AdminVehicleController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\CatalogController;
@@ -72,6 +73,10 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::put('payment-settings', [AdminPaymentSettingController::class, 'update'])->name('payment-settings.update');
         Route::post('payment-settings/methods', [AdminPaymentSettingController::class, 'storeMethod'])->name('payment-settings.methods.store');
         Route::delete('payment-settings/methods/{method}', [AdminPaymentSettingController::class, 'destroyMethod'])->name('payment-settings.methods.destroy');
+
+        Route::get('telegram-settings', [AdminTelegramSettingController::class, 'edit'])->name('telegram-settings.edit');
+        Route::put('telegram-settings', [AdminTelegramSettingController::class, 'update'])->name('telegram-settings.update');
+        Route::post('telegram-settings/test', [AdminTelegramSettingController::class, 'test'])->name('telegram-settings.test');
 
         Route::get('reports', [AdminReportController::class, 'index'])->name('reports.index');
         Route::get('reports/export', [AdminReportController::class, 'exportCsv'])->name('reports.export');

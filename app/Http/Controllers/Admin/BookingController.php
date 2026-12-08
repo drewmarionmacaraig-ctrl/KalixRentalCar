@@ -8,6 +8,7 @@ use App\Models\BookingExtension;
 use App\Models\BookingPayment;
 use App\Services\AvailabilityService;
 use App\Services\PricingService;
+use App\Services\TelegramNotifier;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -47,7 +48,7 @@ class BookingController extends Controller
         ]);
     }
 
-    public function approvePayment(Booking $booking, BookingPayment $payment): RedirectResponse
+    public function approvePayment(Booking $booking, BookingPayment $payment, TelegramNotifier $telegram): RedirectResponse
     {
         $payment->update([
             'status' => 'verified',
@@ -60,10 +61,12 @@ class BookingController extends Controller
             $booking->update(['status' => 'confirmed']);
         }
 
+        $telegram->notifyBookingStatusUpdated($booking, 'Payment Verified & Booking Confirmed');
+
         return back()->with('success', 'Payment verified and booking confirmed.');
     }
 
-    public function rejectPayment(Request $request, Booking $booking, BookingPayment $payment): RedirectResponse
+    public function rejectPayment(Request $request, Booking $booking, BookingPayment $payment, TelegramNotifier $telegram): RedirectResponse
     {
         $validated = $request->validate([
             'rejection_reason' => ['required', 'string', 'max:500'],
@@ -78,10 +81,12 @@ class BookingController extends Controller
 
         $booking->update(['status' => 'pending_payment']);
 
+        $telegram->notifyBookingStatusUpdated($booking, 'Payment Proof Rejected', 'Reason: ' . $validated['rejection_reason']);
+
         return back()->with('success', 'Payment proof rejected.');
     }
 
-    public function markRented(Request $request, Booking $booking): RedirectResponse
+    public function markRented(Request $request, Booking $booking, TelegramNotifier $telegram): RedirectResponse
     {
         $checklist = $request->input('checklist', []);
 
@@ -98,11 +103,12 @@ class BookingController extends Controller
         ]);
 
         $this->syncVehicleStatus($booking->vehicle);
+        $telegram->notifyBookingStatusUpdated($booking, 'Vehicle Released (Marked as Rented)');
 
         return back()->with('success', 'Vehicle marked as Rented with release checklist saved.');
     }
 
-    public function markCompleted(Request $request, Booking $booking): RedirectResponse
+    public function markCompleted(Request $request, Booking $booking, TelegramNotifier $telegram): RedirectResponse
     {
         $checklist = $request->input('checklist', []);
 
@@ -121,14 +127,16 @@ class BookingController extends Controller
         ]);
 
         $this->syncVehicleStatus($booking->vehicle);
+        $telegram->notifyBookingStatusUpdated($booking, 'Rental Completed & Returned');
 
         return back()->with('success', 'Rental completed and vehicle is now Available.');
     }
 
-    public function cancel(Booking $booking): RedirectResponse
+    public function cancel(Booking $booking, TelegramNotifier $telegram): RedirectResponse
     {
         $booking->update(['status' => 'cancelled']);
         $this->syncVehicleStatus($booking->vehicle);
+        $telegram->notifyBookingStatusUpdated($booking, 'Booking Cancelled');
 
         return back()->with('success', 'Booking cancelled.');
     }
@@ -187,7 +195,8 @@ class BookingController extends Controller
         Request $request,
         Booking $booking,
         AvailabilityService $availabilityService,
-        PricingService $pricingService
+        PricingService $pricingService,
+        TelegramNotifier $telegram
     ): RedirectResponse {
         $validated = $request->validate([
             'new_return_datetime' => ['required', 'date', 'after:' . $booking->return_datetime->toDateTimeString()],
@@ -235,6 +244,12 @@ class BookingController extends Controller
             'total_amount' => (float) $booking->total_amount + $addedAmount,
             'remaining_balance' => (float) $booking->remaining_balance + $addedAmount,
         ]);
+
+        $telegram->notifyBookingStatusUpdated(
+            $booking,
+            'Rental Extended',
+            "+{$extraDays} day(s), new return {$newReturn->format('M d, Y g:i A')} (+₱" . number_format($addedAmount, 2) . ')'
+        );
 
         return redirect()->route('admin.bookings.show', $booking)->with('success', "Rental extended by {$extraDays} day(s) (+₱" . number_format($addedAmount, 2) . ").");
     }

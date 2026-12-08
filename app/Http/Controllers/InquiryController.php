@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Inquiry;
 use App\Models\Vehicle;
+use App\Services\TelegramNotifier;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -20,7 +21,7 @@ class InquiryController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, TelegramNotifier $telegram): RedirectResponse
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
@@ -31,7 +32,8 @@ class InquiryController extends Controller
             'vehicle_id' => ['nullable', 'exists:vehicles,id'],
         ]);
 
-        Inquiry::create($validated);
+        $inquiry = Inquiry::create($validated);
+        $telegram->notifyInquiry($inquiry);
 
         return redirect()
             ->route('inquiry.create')

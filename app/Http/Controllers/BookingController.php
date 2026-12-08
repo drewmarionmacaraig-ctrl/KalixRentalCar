@@ -12,6 +12,7 @@ use App\Models\Vehicle;
 use App\Services\AvailabilityService;
 use App\Services\ContractPdfService;
 use App\Services\PricingService;
+use App\Services\TelegramNotifier;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -84,7 +85,8 @@ class BookingController extends Controller
         Request $request,
         Vehicle $vehicle,
         AvailabilityService $availabilityService,
-        PricingService $pricingService
+        PricingService $pricingService,
+        TelegramNotifier $telegram
     ): RedirectResponse {
         $validated = $request->validate([
             'renter_name' => ['required', 'string', 'max:120'],
@@ -191,6 +193,8 @@ class BookingController extends Controller
                 ->withErrors(['pickup_datetime' => 'This vehicle is already booked or unavailable for the selected dates. Please choose different dates or another vehicle.']);
         }
 
+        $telegram->notifyBookingCreated($booking);
+
         return redirect()->route('booking.contract', $booking);
     }
 
@@ -203,7 +207,7 @@ class BookingController extends Controller
         ]);
     }
 
-    public function acceptContract(Request $request, Booking $booking): RedirectResponse
+    public function acceptContract(Request $request, Booking $booking, TelegramNotifier $telegram): RedirectResponse
     {
         $validated = $request->validate([
             'agree_terms' => ['accepted'],
@@ -217,6 +221,8 @@ class BookingController extends Controller
             'contract_accepted_at' => now(),
             'contract_signature_name' => $validated['contract_signature_name'],
         ]);
+
+        $telegram->notifyContractSigned($booking);
 
         return redirect()->route('booking.payment', $booking);
     }
@@ -242,14 +248,15 @@ class BookingController extends Controller
     public function submitPayment(
         Request $request,
         Booking $booking,
-        AvailabilityService $availabilityService
+        AvailabilityService $availabilityService,
+        TelegramNotifier $telegram
     ): RedirectResponse {
         $validated = $request->validate([
             'reference_number' => ['required', 'string', 'max:100'],
             'proof_image' => ['required', 'image', 'max:5120'],
         ]);
 
-        $submitted = DB::transaction(function () use ($request, $validated, $booking, $availabilityService) {
+        $payment = DB::transaction(function () use ($request, $validated, $booking, $availabilityService) {
             $lockedVehicle = Vehicle::where('id', $booking->vehicle_id)->lockForUpdate()->firstOrFail();
 
             if (! $availabilityService->isVehicleAvailable(
@@ -258,12 +265,12 @@ class BookingController extends Controller
                 $booking->return_datetime,
                 $booking->id
             )) {
-                return false;
+                return null;
             }
 
             $path = $request->file('proof_image')->store('payment-proofs', 'public');
 
-            BookingPayment::create([
+            $payment = BookingPayment::create([
                 'booking_id' => $booking->id,
                 'payment_type' => $booking->payment_option === 'full' ? 'full' : 'down_payment',
                 'payment_method' => $booking->payment_method,
@@ -277,16 +284,18 @@ class BookingController extends Controller
                 'status' => 'payment_submitted',
             ]);
 
-            return true;
+            return $payment;
         });
 
-        if (! $submitted) {
+        if (! $payment) {
             return back()
                 ->withInput()
                 ->withErrors([
                     'proof_image' => 'All units for this vehicle are already booked for your selected dates. Please choose different dates or another vehicle.',
                 ]);
         }
+
+        $telegram->notifyPaymentSubmitted($booking, $payment);
 
         return redirect()->route('booking.confirmation', $booking);
     }

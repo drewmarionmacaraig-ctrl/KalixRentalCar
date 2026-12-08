@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Inquiry;
+use App\Services\TelegramNotifier;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -23,7 +24,7 @@ class InquiryController extends Controller
         ]);
     }
 
-    public function update(Request $request, Inquiry $inquiry): RedirectResponse
+    public function update(Request $request, Inquiry $inquiry, TelegramNotifier $telegram): RedirectResponse
     {
         $validated = $request->validate([
             'status' => ['required', 'in:new,replied,resolved'],
@@ -31,6 +32,10 @@ class InquiryController extends Controller
         ]);
 
         $inquiry->update($validated);
+
+        if ($inquiry->wasChanged('status')) {
+            $telegram->notifyInquiryUpdated($inquiry);
+        }
 
         return back()->with('success', 'Inquiry updated.');
     }

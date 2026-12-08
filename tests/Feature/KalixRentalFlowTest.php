@@ -4,11 +4,14 @@ namespace Tests\Feature;
 
 use App\Models\Addon;
 use App\Models\Booking;
+use App\Models\Inquiry;
 use App\Models\PaymentSetting;
+use App\Models\TelegramSetting;
 use App\Models\User;
 use App\Models\Vehicle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -532,6 +535,148 @@ class KalixRentalFlowTest extends TestCase
             ->assertSee('6 avail')
             ->assertSee('1 rented')
             ->assertSee('1 reserved');
+    }
+
+    public function test_telegram_notifications_across_inquiries_bookings_and_admin_actions(): void
+    {
+        Storage::fake('public');
+
+        $admin = User::where('email', 'admin@kalixrental.ph')->firstOrFail();
+        $wigo = Vehicle::where('name', 'Toyota Wigo CVT AT')->firstOrFail();
+
+        $simulateFailure = false;
+        Http::fake([
+            'https://api.telegram.org/*' => function () use (&$simulateFailure) {
+                return $simulateFailure
+                    ? Http::response(['ok' => false, 'description' => 'Unauthorized'], 401)
+                    : Http::response(['ok' => true, 'result' => ['message_id' => 42]], 200);
+            },
+        ]);
+
+        // 1. Admin configures Telegram bot token, comma-separated chat IDs, and sends a test alert
+        $this->actingAs($admin)
+            ->get(route('admin.telegram-settings.edit'))
+            ->assertOk()
+            ->assertSee('Telegram alerts');
+
+        $this->actingAs($admin)->put(route('admin.telegram-settings.update'), [
+            'is_enabled' => '1',
+            'bot_token' => '123456:TEST-TOKEN',
+            'chat_id' => '111222333, -100444555666',
+            'notify_on_inquiry' => '1',
+            'notify_on_booking' => '1',
+            'notify_on_contract' => '1',
+            'notify_on_payment' => '1',
+            'notify_on_status_change' => '1',
+        ])->assertRedirect();
+
+        $this->actingAs($admin)->post(route('admin.telegram-settings.test'))
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        Http::assertSentCount(2);
+
+        // 2. Inquiry submission notifies both Telegram chats with HTML-escaped content
+        $this->post(route('inquiry.store'), [
+            'name' => 'Ana & Ben <VIP>',
+            'contact_no' => '0917-555-0101',
+            'email' => 'ana@example.com',
+            'subject' => 'Wigo Availability <Urgent>',
+            'message' => 'Can we pick up tomorrow at 8am?',
+            'vehicle_id' => $wigo->id,
+        ])->assertRedirect(route('inquiry.create'));
+
+        Http::assertSent(fn ($req) => str_contains($req->url(), 'bot123456:TEST-TOKEN/sendMessage')
+            && str_contains($req['text'], 'New Customer Inquiry')
+            && str_contains($req['text'], 'Ana &amp; Ben &lt;VIP&gt;')
+            && str_contains($req['text'], 'Toyota Wigo CVT AT'));
+
+        // 3. Checkout, Contract Sign, and Payment Proof each trigger Telegram notifications
+        $pickup = now()->addDays(60)->setTime(9, 0)->format('Y-m-d\TH:i');
+        $return = now()->addDays(62)->setTime(9, 0)->format('Y-m-d\TH:i');
+
+        $this->post(route('booking.checkout.store', $wigo), [
+            'renter_name' => 'Carlos Reyes',
+            'contact_no' => '0917-888-9999',
+            'email' => 'carlos@example.com',
+            'drivers_license_no' => 'DL-778899',
+            'drivers_license_image' => UploadedFile::fake()->image('dl.jpg'),
+            'government_id_no' => 'ID-778899',
+            'government_id_image' => UploadedFile::fake()->image('id.jpg'),
+            'pickup_datetime' => $pickup,
+            'return_datetime' => $return,
+            'pickup_location' => 'PPS Airport',
+            'return_location' => 'PPS Airport',
+            'payment_option' => 'down_payment',
+            'payment_method' => 'gcash',
+        ])->assertRedirect();
+
+        $booking = Booking::where('renter_name', 'Carlos Reyes')->firstOrFail();
+
+        $this->post(route('booking.contract.accept', $booking), [
+            'agree_terms' => '1',
+            'contract_signature_name' => 'Carlos Reyes',
+        ])->assertRedirect(route('booking.payment', $booking));
+
+        $this->post(route('booking.payment.submit', $booking), [
+            'reference_number' => 'GCASH-TG-999',
+            'proof_image' => UploadedFile::fake()->image('receipt.jpg'),
+        ])->assertRedirect(route('booking.confirmation', $booking));
+
+        Http::assertSent(fn ($req) => str_contains($req['text'], 'New Booking Created') && str_contains($req['text'], $booking->booking_code));
+        Http::assertSent(fn ($req) => str_contains($req['text'], 'Rental Agreement Signed') && str_contains($req['text'], 'Carlos Reyes'));
+        Http::assertSent(fn ($req) => str_contains($req['text'], 'Payment Proof Uploaded') && str_contains($req['text'], 'GCASH-TG-999'));
+
+        // 4. Admin status actions & inquiry update notify Telegram
+        $payment = $booking->payments()->firstOrFail();
+        $inquiry = Inquiry::where('name', 'Ana & Ben <VIP>')->firstOrFail();
+
+        $this->actingAs($admin)->post(route('admin.bookings.payments.approve', [$booking, $payment]))->assertRedirect();
+        $this->actingAs($admin)->post(route('admin.bookings.rented', $booking), [])->assertRedirect();
+        $this->actingAs($admin)->post(route('admin.bookings.extend.store', $booking), [
+            'new_return_datetime' => now()->addDays(63)->setTime(9, 0)->format('Y-m-d\TH:i'),
+            'rate_per_day' => 1300,
+        ])->assertRedirect();
+        $this->actingAs($admin)->post(route('admin.bookings.completed', $booking), [])->assertRedirect();
+        $this->actingAs($admin)->put(route('admin.inquiries.update', $inquiry), [
+            'status' => 'replied',
+            'admin_notes' => 'Replied on Viber.',
+        ])->assertRedirect();
+
+        Http::assertSent(fn ($req) => str_contains($req['text'], 'Payment Verified &amp; Booking Confirmed'));
+        Http::assertSent(fn ($req) => str_contains($req['text'], 'Vehicle Released (Marked as Rented)'));
+        Http::assertSent(fn ($req) => str_contains($req['text'], 'Rental Extended'));
+        Http::assertSent(fn ($req) => str_contains($req['text'], 'Rental Completed &amp; Returned'));
+        Http::assertSent(fn ($req) => str_contains($req['text'], 'Inquiry Status Updated: Replied'));
+
+        // 5. Event toggle disables alerts & API outage never breaks inquiry submission
+        TelegramSetting::current()->update(['notify_on_inquiry' => false]);
+        $sentBeforeDisable = count(Http::recorded());
+
+        $this->post(route('inquiry.store'), [
+            'name' => 'Silent User',
+            'contact_no' => '0917-123-0000',
+            'subject' => 'Quiet inquiry',
+            'message' => 'Should not send to Telegram.',
+        ])->assertRedirect(route('inquiry.create'));
+
+        $this->assertCount($sentBeforeDisable, Http::recorded());
+
+        // Enable inquiry alerts again, simulate Telegram outage -> test button fails gracefully, customer form still succeeds
+        TelegramSetting::current()->update(['notify_on_inquiry' => true]);
+        $simulateFailure = true;
+
+        $this->actingAs($admin)->post(route('admin.telegram-settings.test'))
+            ->assertSessionHasErrors('telegram');
+
+        $this->post(route('inquiry.store'), [
+            'name' => 'Resilient Customer',
+            'contact_no' => '0917-222-3333',
+            'subject' => 'Still saves on outage',
+            'message' => 'Must succeed even if Telegram rejects.',
+        ])->assertRedirect(route('inquiry.create'));
+
+        $this->assertDatabaseHas('inquiries', ['name' => 'Resilient Customer']);
     }
 
     private function makeTestBooking(
