@@ -44,6 +44,7 @@ class KalixRentalFlowTest extends TestCase
 
     public function test_public_pages_render_successfully(): void
     {
+        $this->get(route('home'))->assertOk()->assertSee('Drive more.');
         $this->get(route('home'))
             ->assertOk()
             ->assertSee('Drive more.')
@@ -56,6 +57,7 @@ class KalixRentalFlowTest extends TestCase
         $this->get(route('catalog.index'))->assertOk()->assertSee('Browse vehicles');
 
         $vehicle = Vehicle::where('status', 'available')->firstOrFail();
+        $this->get(route('catalog.show', $vehicle))->assertOk()->assertSee($vehicle->name);
         $this->get(route('catalog.show', $vehicle))
             ->assertOk()
             ->assertSee($vehicle->name)
@@ -105,6 +107,7 @@ class KalixRentalFlowTest extends TestCase
     public function test_full_four_step_booking_flow_and_pdf_download(): void
     {
         Storage::fake('public');
+        Storage::fake('local');
 
         $vehicle = Vehicle::where('status', 'available')->firstOrFail();
         $addon = Addon::active()->firstOrFail();
@@ -240,7 +243,9 @@ class KalixRentalFlowTest extends TestCase
         Booking::where('vehicle_id', $vehicle->id)->update(['status' => 'completed']);
         $this->delete(route('admin.vehicles.destroy', $vehicle))
             ->assertRedirect(route('admin.vehicles.index'));
-        $this->assertDatabaseMissing('vehicles', ['id' => $vehicle->id]);
+        $this->assertSoftDeleted('vehicles', ['id' => $vehicle->id]);
+        $this->assertDatabaseHas('bookings', ['id' => $b1->id]);
+        $this->assertEquals($vehicle->name, $b1->fresh()->vehicle->name);
 
         // Creating a vehicle with Display Name, Model, Class, Fuel, and Units
         $this->post(route('admin.vehicles.store'), [
@@ -323,6 +328,7 @@ class KalixRentalFlowTest extends TestCase
     public function test_vehicle_specific_addons_and_premium_insurance_contract_flow(): void
     {
         Storage::fake('public');
+        Storage::fake('local');
 
         $admin = User::where('email', 'admin@kalixrental.ph')->firstOrFail();
         $innova = Vehicle::where('name', 'Toyota Innova 2.8 E')->firstOrFail();
@@ -442,6 +448,7 @@ class KalixRentalFlowTest extends TestCase
     public function test_live_unit_availability_across_catalog_detail_checkout_payment_and_admin(): void
     {
         Storage::fake('public');
+        Storage::fake('local');
 
         $wigo = Vehicle::where('name', 'Toyota Wigo CVT AT')->firstOrFail();
         $jimny = Vehicle::where('name', 'Jimny 3 door')->firstOrFail();
@@ -556,6 +563,7 @@ class KalixRentalFlowTest extends TestCase
     public function test_telegram_notifications_across_inquiries_bookings_and_admin_actions(): void
     {
         Storage::fake('public');
+        Storage::fake('local');
 
         $admin = User::where('email', 'admin@kalixrental.ph')->firstOrFail();
         $wigo = Vehicle::where('name', 'Toyota Wigo CVT AT')->firstOrFail();
@@ -585,6 +593,26 @@ class KalixRentalFlowTest extends TestCase
             'notify_on_payment' => '1',
             'notify_on_status_change' => '1',
         ])->assertRedirect();
+
+        // Saved token must remain masked from HTML DOM and preserved on blank update
+        $this->actingAs($admin)
+            ->get(route('admin.telegram-settings.edit'))
+            ->assertOk()
+            ->assertSee('masked for security')
+            ->assertDontSee('value="123456:TEST-TOKEN"', false);
+
+        $this->actingAs($admin)->put(route('admin.telegram-settings.update'), [
+            'is_enabled' => '1',
+            'bot_token' => '',
+            'chat_id' => '111222333, -100444555666',
+            'notify_on_inquiry' => '1',
+            'notify_on_booking' => '1',
+            'notify_on_contract' => '1',
+            'notify_on_payment' => '1',
+            'notify_on_status_change' => '1',
+        ])->assertRedirect();
+
+        $this->assertSame('123456:TEST-TOKEN', TelegramSetting::current()->fresh()->bot_token);
 
         $this->actingAs($admin)->post(route('admin.telegram-settings.test'))
             ->assertRedirect()
@@ -723,7 +751,168 @@ class KalixRentalFlowTest extends TestCase
             'remaining_balance' => (float) $vehicle->daily_rate,
             'payment_option' => 'down_payment',
             'payment_method' => 'gcash',
+            'contract_accepted_at' => now(),
+            'contract_signature_name' => 'Tester ' . $code,
             'status' => $status,
         ]);
+    }
+
+    public function test_security_and_qa_hardening_controls(): void
+    {
+        Storage::fake('public');
+        Storage::fake('local');
+
+        $admin = User::where('email', 'admin@kalixrental.ph')->firstOrFail();
+        $jimny = Vehicle::where('name', 'Jimny 3 door')->firstOrFail();
+
+        // 1. Timezone & security response headers
+        $this->assertSame('Asia/Manila', config('app.timezone'));
+        $homeRes = $this->get(route('home'))->assertOk();
+        $homeRes->assertHeader('X-Content-Type-Options', 'nosniff');
+        $homeRes->assertHeader('X-Frame-Options', 'SAMEORIGIN');
+
+        // 2. Invalid/disabled payment method rejected at checkout
+        $pickup = now()->addDays(70)->setTime(9, 0)->format('Y-m-d\TH:i');
+        $return = now()->addDays(72)->setTime(9, 0)->format('Y-m-d\TH:i');
+
+        $this->post(route('booking.checkout.store', $jimny), [
+            'renter_name' => '=CMD("calc")',
+            'contact_no' => '+09170001111',
+            'drivers_license_no' => 'DL-SEC-1',
+            'drivers_license_image' => UploadedFile::fake()->image('dl.jpg'),
+            'government_id_no' => 'ID-SEC-1',
+            'government_id_image' => UploadedFile::fake()->image('id.jpg'),
+            'pickup_datetime' => $pickup,
+            'return_datetime' => $return,
+            'pickup_location' => 'PPS',
+            'return_location' => 'PPS',
+            'payment_option' => 'down_payment',
+            'payment_method' => 'fake_unapproved_method',
+        ])->assertSessionHasErrors('payment_method');
+
+        $this->assertEmpty(Storage::disk('local')->allFiles());
+        $this->assertEmpty(Storage::disk('public')->allFiles());
+
+        // 3. Valid checkout stores PII on private local disk (not public), and blocks unsigned payment submit
+        $this->post(route('booking.checkout.store', $jimny), [
+            'renter_name' => '=CMD("calc")',
+            'contact_no' => '+09170001111',
+            'drivers_license_no' => 'DL-SEC-1',
+            'drivers_license_image' => UploadedFile::fake()->image('dl.jpg'),
+            'government_id_no' => 'ID-SEC-1',
+            'government_id_image' => UploadedFile::fake()->image('id.jpg'),
+            'pickup_datetime' => $pickup,
+            'return_datetime' => $return,
+            'pickup_location' => 'PPS',
+            'return_location' => 'PPS',
+            'payment_option' => 'down_payment',
+            'payment_method' => 'gcash',
+        ])->assertRedirect();
+
+        $booking = Booking::where('drivers_license_no', 'DL-SEC-1')->firstOrFail();
+        Storage::disk('local')->assertExists($booking->drivers_license_image_path);
+        Storage::disk('local')->assertExists($booking->government_id_image_path);
+        Storage::disk('public')->assertMissing($booking->drivers_license_image_path);
+
+        // Cannot skip contract signature
+        $this->post(route('booking.payment.submit', $booking), [
+            'reference_number' => 'SKIP-CONTRACT',
+            'proof_image' => UploadedFile::fake()->image('p.jpg'),
+        ])->assertRedirect(route('booking.contract', $booking));
+
+        // Guest cannot access private document or payment proof routes
+        $this->get(route('admin.bookings.document', ['booking' => $booking, 'type' => 'license']))
+            ->assertRedirect(route('admin.login'));
+
+        $this->actingAs($admin)
+            ->get(route('admin.bookings.document', ['booking' => $booking, 'type' => 'license']))
+            ->assertOk();
+
+        // Complete contract + payment upload, then verify state guards prevent tampering
+        $this->post(route('booking.contract.accept', $booking), [
+            'agree_terms' => '1',
+            'contract_signature_name' => 'Renter Sig',
+        ])->assertRedirect(route('booking.payment', $booking));
+
+        $this->post(route('booking.payment.submit', $booking), [
+            'reference_number' => 'REF-SEC-1',
+            'proof_image' => UploadedFile::fake()->image('receipt.jpg'),
+        ])->assertRedirect(route('booking.confirmation', $booking));
+
+        $payment = $booking->payments()->firstOrFail();
+        Storage::disk('local')->assertExists($payment->proof_image_path);
+        Storage::disk('public')->assertMissing($payment->proof_image_path);
+
+        $this->actingAs($admin)
+            ->get(route('admin.bookings.payment-proof', ['booking' => $booking, 'payment' => $payment]))
+            ->assertOk();
+
+        // Failed concurrent checkout on full Jimny must leave no orphan ID uploads
+        $beforeCount = count(Storage::disk('local')->allFiles());
+        $this->post(route('booking.checkout.store', $jimny), [
+            'renter_name' => 'Blocked User',
+            'contact_no' => '0917-111-2222',
+            'drivers_license_no' => 'DL-BLOCK',
+            'drivers_license_image' => UploadedFile::fake()->image('dl-block.jpg'),
+            'government_id_no' => 'ID-BLOCK',
+            'government_id_image' => UploadedFile::fake()->image('id-block.jpg'),
+            'pickup_datetime' => $pickup,
+            'return_datetime' => $return,
+            'pickup_location' => 'PPS',
+            'return_location' => 'PPS',
+            'payment_option' => 'down_payment',
+            'payment_method' => 'gcash',
+        ])->assertSessionHasErrors('pickup_datetime');
+
+        $this->assertCount($beforeCount, Storage::disk('local')->allFiles());
+
+        // Cross-booking scoped payment approval returns 404 & invalid booking status transitions fail
+        $otherBooking = $this->makeTestBooking($jimny, now()->addDays(80), now()->addDays(82), 'confirmed', 'KLX-OTHER-99');
+        $this->actingAs($admin)
+            ->post(route('admin.bookings.payments.approve', [$otherBooking, $payment]))
+            ->assertNotFound();
+
+        $this->actingAs($admin)
+            ->post(route('admin.bookings.completed', $otherBooking))
+            ->assertSessionHasErrors('status');
+
+        $this->actingAs($admin)
+            ->post(route('booking.contract.accept', $otherBooking), [
+                'agree_terms' => '1',
+                'contract_signature_name' => 'Tamper',
+            ])->assertRedirect(route('booking.confirmation', $otherBooking));
+
+        $this->assertNotEquals('Tamper', $otherBooking->fresh()->contract_signature_name);
+
+        // 4. CSV export escapes formula injection prefixes
+        $csvRes = $this->actingAs($admin)->get(route('admin.reports.export'))->assertOk();
+        $csvBody = $csvRes->streamedContent();
+        $this->assertStringContainsString("'=CMD", $csvBody);
+        $this->assertStringContainsString("'+09170001111", $csvBody);
+
+        // 5. Admin password update works and brute-force login throttle triggers after 5 failures
+        $this->actingAs($admin)->get(route('admin.dashboard'))->assertSee('Change Password');
+
+        $this->actingAs($admin)->put(route('admin.account.password.update'), [
+            'current_password' => 'password',
+            'password' => 'KalixSecure2026!',
+            'password_confirmation' => 'KalixSecure2026!',
+        ])->assertSessionHas('success');
+
+        $this->actingAs($admin)->get(route('admin.dashboard'))->assertDontSee('default seeded password');
+
+        $this->post(route('admin.logout'));
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->post(route('admin.login.submit'), [
+                'email' => 'admin@kalixrental.ph',
+                'password' => 'wrong-pass',
+            ])->assertSessionHasErrors('email');
+        }
+
+        $this->post(route('admin.login.submit'), [
+            'email' => 'admin@kalixrental.ph',
+            'password' => 'KalixSecure2026!',
+        ])->assertSessionHasErrors('email');
     }
 }

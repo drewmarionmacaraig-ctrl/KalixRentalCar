@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -e
 
-mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs public/uploads
+mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs storage/app/private/renter-ids storage/app/private/payment-proofs public/uploads
 
 php artisan config:clear
 php artisan view:clear

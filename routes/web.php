@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AccountController as AdminAccountController;
 use App\Http\Controllers\Admin\AddonController as AdminAddonController;
 use App\Http\Controllers\Admin\AuthController as AdminAuthController;
 use App\Http\Controllers\Admin\BookingController as AdminBookingController;
@@ -23,7 +24,7 @@ Route::get('/vehicles/{vehicle:slug}', [CatalogController::class, 'show'])->name
 Route::get('/vehicles/{vehicle:slug}/availability', [CatalogController::class, 'availability'])->name('catalog.availability');
 
 Route::get('/inquiry', [InquiryController::class, 'create'])->name('inquiry.create');
-Route::post('/inquiry', [InquiryController::class, 'store'])->name('inquiry.store');
+Route::post('/inquiry', [InquiryController::class, 'store'])->middleware('throttle:public-forms')->name('inquiry.store');
 
 Route::get('/terms-of-agreement', [PageController::class, 'terms'])->name('pages.terms');
 Route::get('/data-privacy', [PageController::class, 'privacy'])->name('pages.privacy');
@@ -33,13 +34,15 @@ Route::get('/sitemap.xml', [PageController::class, 'sitemapXml'])->name('sitemap
 
 // 4-Step Booking Flow & Contract PDF
 Route::get('/book/{vehicle:slug}', [BookingController::class, 'checkout'])->name('booking.checkout');
-Route::post('/book/{vehicle:slug}', [BookingController::class, 'storeCheckout'])->name('booking.checkout.store');
-Route::get('/booking/{booking:booking_code}/contract', [BookingController::class, 'contract'])->name('booking.contract');
-Route::post('/booking/{booking:booking_code}/contract', [BookingController::class, 'acceptContract'])->name('booking.contract.accept');
-Route::get('/booking/{booking:booking_code}/payment', [BookingController::class, 'payment'])->name('booking.payment');
-Route::post('/booking/{booking:booking_code}/payment', [BookingController::class, 'submitPayment'])->name('booking.payment.submit');
-Route::get('/booking/{booking:booking_code}/confirmation', [BookingController::class, 'confirmation'])->name('booking.confirmation');
-Route::get('/booking/{booking:booking_code}/contract.pdf', [BookingController::class, 'downloadContract'])->name('booking.contract.pdf');
+Route::post('/book/{vehicle:slug}', [BookingController::class, 'storeCheckout'])->middleware('throttle:public-forms')->name('booking.checkout.store');
+Route::middleware('throttle:booking-lookup')->group(function () {
+    Route::get('/booking/{booking:booking_code}/contract', [BookingController::class, 'contract'])->name('booking.contract');
+    Route::get('/booking/{booking:booking_code}/payment', [BookingController::class, 'payment'])->name('booking.payment');
+    Route::get('/booking/{booking:booking_code}/confirmation', [BookingController::class, 'confirmation'])->name('booking.confirmation');
+    Route::get('/booking/{booking:booking_code}/contract.pdf', [BookingController::class, 'downloadContract'])->name('booking.contract.pdf');
+});
+Route::post('/booking/{booking:booking_code}/contract', [BookingController::class, 'acceptContract'])->middleware('throttle:public-forms')->name('booking.contract.accept');
+Route::post('/booking/{booking:booking_code}/payment', [BookingController::class, 'submitPayment'])->middleware('throttle:public-forms')->name('booking.payment.submit');
 
 // Admin Authentication
 Route::prefix('admin')->name('admin.')->group(function () {
@@ -55,8 +58,14 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         Route::get('bookings', [AdminBookingController::class, 'index'])->name('bookings.index');
         Route::get('bookings/{booking}', [AdminBookingController::class, 'show'])->name('bookings.show');
-        Route::post('bookings/{booking}/payments/{payment}/approve', [AdminBookingController::class, 'approvePayment'])->name('bookings.payments.approve');
-        Route::post('bookings/{booking}/payments/{payment}/reject', [AdminBookingController::class, 'rejectPayment'])->name('bookings.payments.reject');
+        Route::get('bookings/{booking}/documents/{type}', [AdminBookingController::class, 'document'])
+            ->whereIn('type', ['license', 'government_id'])
+            ->name('bookings.document');
+        Route::scopeBindings()->group(function () {
+            Route::get('bookings/{booking}/payments/{payment}/proof', [AdminBookingController::class, 'paymentProof'])->name('bookings.payment-proof');
+            Route::post('bookings/{booking}/payments/{payment}/approve', [AdminBookingController::class, 'approvePayment'])->name('bookings.payments.approve');
+            Route::post('bookings/{booking}/payments/{payment}/reject', [AdminBookingController::class, 'rejectPayment'])->name('bookings.payments.reject');
+        });
         Route::post('bookings/{booking}/rented', [AdminBookingController::class, 'markRented'])->name('bookings.rented');
         Route::post('bookings/{booking}/completed', [AdminBookingController::class, 'markCompleted'])->name('bookings.completed');
         Route::post('bookings/{booking}/cancel', [AdminBookingController::class, 'cancel'])->name('bookings.cancel');
@@ -80,5 +89,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         Route::get('reports', [AdminReportController::class, 'index'])->name('reports.index');
         Route::get('reports/export', [AdminReportController::class, 'exportCsv'])->name('reports.export');
+
+        Route::get('account', [AdminAccountController::class, 'edit'])->name('account.edit');
+        Route::put('account/password', [AdminAccountController::class, 'updatePassword'])->name('account.password.update');
     });
 });

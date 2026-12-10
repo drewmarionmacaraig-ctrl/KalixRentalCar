@@ -7,7 +7,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Vehicle::query()->chunkById(100, function ($vehicles) {
+        Vehicle::withoutGlobalScopes()->chunkById(100, function ($vehicles) {
             foreach ($vehicles as $vehicle) {
                 $isSingleUnit = preg_match('/(byd|jimny|\bmg\b)/i', (string) $vehicle->name) === 1;
                 $targetUnits = $isSingleUnit ? 1 : 7;
@@ -21,6 +21,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        Vehicle::query()->where('units_count', 7)->update(['units_count' => 1]);
+        Vehicle::withoutGlobalScopes()->where('units_count', 7)->update(['units_count' => 1]);
     }
 };

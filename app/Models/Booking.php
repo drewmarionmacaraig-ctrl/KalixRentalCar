@@ -86,7 +86,7 @@ class Booking extends Model
 
     public function vehicle(): BelongsTo
     {
-        return $this->belongsTo(Vehicle::class);
+        return $this->belongsTo(Vehicle::class)->withTrashed();
     }
 
     public function addons(): HasMany
@@ -118,12 +118,16 @@ class Booking extends Model
 
     public function getDriversLicenseImageUrlAttribute(): ?string
     {
-        return $this->drivers_license_image_path ? asset('uploads/' . $this->drivers_license_image_path) : null;
+        return $this->drivers_license_image_path
+            ? route('admin.bookings.document', ['booking' => $this, 'type' => 'license'])
+            : null;
     }
 
     public function getGovernmentIdImageUrlAttribute(): ?string
     {
-        return $this->government_id_image_path ? asset('uploads/' . $this->government_id_image_path) : null;
+        return $this->government_id_image_path
+            ? route('admin.bookings.document', ['booking' => $this, 'type' => 'government_id'])
+            : null;
     }
 
     public function getStatusLabelAttribute(): string

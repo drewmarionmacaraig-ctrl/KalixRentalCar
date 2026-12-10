@@ -68,7 +68,6 @@
 
             {{-- Price Breakdown --}}
             <div class="bg-white rounded-2xl border border-gray-200 p-6 space-y-3 text-sm">
-                <h2 class="font-bold text-gray-950 text-base">Price breakdown</h2>
                 <div class="flex items-center justify-between gap-2">
                     <h2 class="font-bold text-gray-950 text-base">Price breakdown</h2>
                     @if($booking->hasPremiumInsurance())

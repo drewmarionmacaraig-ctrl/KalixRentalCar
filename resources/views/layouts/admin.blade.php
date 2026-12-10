@@ -35,6 +35,7 @@
                     ['route' => 'admin.payment-settings.edit', 'match' => 'admin.payment-settings.*', 'label' => 'Payment settings'],
                     ['route' => 'admin.telegram-settings.edit', 'match' => 'admin.telegram-settings.*', 'label' => 'Telegram alerts'],
                     ['route' => 'admin.reports.index', 'match' => 'admin.reports.*', 'label' => 'Reports'],
+                    ['route' => 'admin.account.edit', 'match' => 'admin.account.*', 'label' => 'Account & Password'],
                 ];
             @endphp
 

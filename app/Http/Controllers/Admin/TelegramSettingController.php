@@ -17,6 +17,7 @@ class TelegramSettingController extends Controller
 
         return view('admin.telegram-settings', [
             'settings' => $settings,
+            'hasDbToken' => trim((string) $settings->bot_token) !== '',
             'hasEnvToken' => trim((string) config('services.telegram.bot_token')) !== '',
             'hasEnvChatId' => trim((string) config('services.telegram.chat_id')) !== '',
         ]);
@@ -30,12 +31,19 @@ class TelegramSettingController extends Controller
         ]);
 
         $settings = TelegramSetting::current();
-        $botToken = trim((string) ($validated['bot_token'] ?? ''));
+        $botTokenInput = trim((string) ($validated['bot_token'] ?? ''));
         $chatId = trim((string) ($validated['chat_id'] ?? ''));
+
+        $resolvedDbToken = $settings->bot_token;
+        if ($request->boolean('clear_bot_token')) {
+            $resolvedDbToken = null;
+        } elseif ($botTokenInput !== '') {
+            $resolvedDbToken = $botTokenInput;
+        }
 
         $settings->update([
             'is_enabled' => $request->boolean('is_enabled'),
-            'bot_token' => $botToken !== '' ? $botToken : null,
+            'bot_token' => $resolvedDbToken,
             'chat_id' => $chatId !== '' ? $chatId : null,
             'notify_on_inquiry' => $request->boolean('notify_on_inquiry'),
             'notify_on_booking' => $request->boolean('notify_on_booking'),

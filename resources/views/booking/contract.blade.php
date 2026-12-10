@@ -53,7 +53,7 @@
                             <h3 class="font-bold text-red-700 mb-1">2. PAYMENT &amp; RESERVATION</h3>
                             <ul class="list-disc pl-5 space-y-1">
                                 <li>Reservation is confirmed only after the agreed down payment is received and acknowledged by KLX. The down payment is <strong>NON-REFUNDABLE</strong>, subject to agreed terms and applicable law.</li>
-                                <li>Remaining balance must be paid on or before the agreed rental schedule. Accepted methods may include GCash, PalawanPay, bank transfer, and credit card; credit card transactions carry a 6% bank/processing charge.</li>
+                                <li>Remaining balance must be paid on or before the agreed rental schedule. Accepted methods may include GCash, PalawanPay, bank transfer, and credit card; credit card transactions carry a {{ rtrim(rtrim(number_format((float) ($paymentSettings?->credit_card_fee_percentage ?? 6), 2), '0'), '.') }}% bank/processing charge.</li>
                             </ul>
                         </div>
 

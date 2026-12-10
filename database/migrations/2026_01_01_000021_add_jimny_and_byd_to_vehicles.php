@@ -39,12 +39,12 @@ return new class extends Migration
         ];
 
         foreach ($newVehicles as $item) {
-            if (Vehicle::where('name', $item['name'])->exists()) {
+            if (Vehicle::withoutGlobalScopes()->where('name', $item['name'])->exists()) {
                 continue;
             }
 
             $baseSlug = Str::slug($item['name']);
-            $slug = Vehicle::where('slug', $baseSlug)->exists()
+            $slug = Vehicle::withoutGlobalScopes()->where('slug', $baseSlug)->exists()
                 ? $baseSlug . '-' . Str::lower(Str::random(4))
                 : $baseSlug;
 

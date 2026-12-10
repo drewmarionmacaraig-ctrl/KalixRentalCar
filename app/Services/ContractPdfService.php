@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Booking;
+use App\Models\PaymentSetting;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Response;
 
@@ -10,23 +11,21 @@ class ContractPdfService
 {
     public function download(Booking $booking): Response
     {
-        $booking->loadMissing(['vehicle', 'addons']);
-
-        $pdf = Pdf::loadView('pdf.contract', [
-            'booking' => $booking,
-        ])->setPaper('letter', 'portrait');
-
-        return $pdf->download("KLX-Contract-{$booking->booking_code}.pdf");
+        return $this->makePdf($booking)->download("KLX-Contract-{$booking->booking_code}.pdf");
     }
 
     public function stream(Booking $booking): Response
     {
+        return $this->makePdf($booking)->stream("KLX-Contract-{$booking->booking_code}.pdf");
+    }
+
+    private function makePdf(Booking $booking): \Barryvdh\DomPDF\PDF
+    {
         $booking->loadMissing(['vehicle', 'addons']);
 
-        $pdf = Pdf::loadView('pdf.contract', [
+        return Pdf::loadView('pdf.contract', [
             'booking' => $booking,
+            'paymentSettings' => PaymentSetting::current(),
         ])->setPaper('letter', 'portrait');
-
-        return $pdf->stream("KLX-Contract-{$booking->booking_code}.pdf");
     }
 }

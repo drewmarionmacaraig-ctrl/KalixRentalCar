@@ -60,20 +60,33 @@ class ReportController extends Controller
             fputcsv($out, ['Booking Code', 'Renter', 'Contact', 'Vehicle', 'Pickup', 'Return', 'Days', 'Total Amount', 'Status']);
             foreach ($bookings as $b) {
                 fputcsv($out, [
-                    $b->booking_code,
-                    $b->renter_name,
-                    $b->contact_no,
-                    $b->vehicle?->name,
+                    $this->csvSafe($b->booking_code),
+                    $this->csvSafe($b->renter_name),
+                    $this->csvSafe($b->contact_no),
+                    $this->csvSafe($b->vehicle?->name ?? 'Removed Vehicle'),
                     $b->pickup_datetime->format('Y-m-d H:i'),
                     $b->return_datetime->format('Y-m-d H:i'),
                     $b->total_days,
                     $b->total_amount,
-                    $b->status,
+                    $this->csvSafe($b->status),
                 ]);
             }
             fclose($out);
         }, 'kalix-bookings-report.csv', [
-            'Content-Type' => 'text/csv',
+            'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
+    }
+
+    /**
+     * Guard spreadsheet exports against CSV formula injection (=, +, -, @, tab, CR).
+     */
+    private function csvSafe(?string $value): string
+    {
+        $str = (string) ($value ?? '');
+        if ($str !== '' && preg_match('/^[=+\-@\t\r]/', $str) === 1) {
+            return "'" . $str;
+        }
+
+        return $str;
     }
 }

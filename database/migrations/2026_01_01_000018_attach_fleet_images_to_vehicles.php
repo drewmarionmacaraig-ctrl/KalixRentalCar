@@ -28,7 +28,7 @@ return new class extends Migration
         ];
 
         foreach ($mapping as $name => $path) {
-            $vehicle = Vehicle::where('name', $name)->first();
+            $vehicle = Vehicle::withoutGlobalScopes()->where('name', $name)->first();
             if ($vehicle && empty($vehicle->primary_image_path)) {
                 $vehicle->update(['primary_image_path' => $path]);
             }

@@ -9,6 +9,18 @@
 @endsection
 
 @section('content')
+    @if(!empty($usesDefaultPassword))
+        <div class="mb-6 rounded-2xl bg-amber-50 border border-amber-300 px-5 py-4 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-900">
+            <div>
+                <strong class="font-bold text-amber-950">Security Notice:</strong>
+                You are still using the default seeded password (<code class="bg-amber-100 px-1 rounded">password</code>). Update it before going live.
+            </div>
+            <a href="{{ route('admin.account.edit') }}" class="px-3.5 py-1.5 rounded-lg bg-amber-900 hover:bg-amber-950 text-white font-semibold transition">
+                Change Password &rarr;
+            </a>
+        </div>
+    @endif
+
     {{-- KPI Cards --}}
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
         <div class="bg-white rounded-2xl border border-gray-200 p-5">

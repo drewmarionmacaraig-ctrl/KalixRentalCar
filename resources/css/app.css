@@ -23,3 +23,7 @@
         -webkit-font-smoothing: antialiased;
     }
 }
+
+[x-cloak] {
+    display: none !important;
+}

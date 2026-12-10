@@ -40,6 +40,8 @@ class BookingPayment extends Model
 
     public function getProofUrlAttribute(): ?string
     {
-        return $this->proof_image_path ? asset('uploads/' . $this->proof_image_path) : null;
+        return $this->proof_image_path && $this->booking_id
+            ? route('admin.bookings.payment-proof', ['booking' => $this->booking_id, 'payment' => $this->id])
+            : null;
     }
 }

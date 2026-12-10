@@ -27,18 +27,30 @@
                     <div class="flex items-center justify-between mb-1">
                         <label class="block text-xs font-semibold text-gray-700">Telegram Bot Token</label>
                         <button type="button" @click="showToken = !showToken" class="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer">
-                            <span x-text="showToken ? 'Hide token' : 'Show token'"></span>
+                            <span x-text="showToken ? 'Hide input' : 'Show input'"></span>
                         </button>
                     </div>
                     <input :type="showToken ? 'text' : 'password'"
                            name="bot_token"
-                           value="{{ old('bot_token', $settings->bot_token) }}"
-                           autocomplete="off"
-                           placeholder="{{ $hasEnvToken ? 'Using .env TELEGRAM_BOT_TOKEN (enter value to override)' : 'e.g. 123456789:ABCdefGHIjklMNOpqrsTUVwxyz' }}"
+                           value=""
+                           autocomplete="new-password"
+                           placeholder="{{ $hasDbToken ? 'Token saved in database (leave blank to keep current)' : ($hasEnvToken ? 'Using .env TELEGRAM_BOT_TOKEN (enter value to override)' : 'e.g. 123456789:ABCdefGHIjklMNOpqrsTUVwxyz') }}"
                            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-mono focus:border-red-600 focus:ring-red-600">
-                    <p class="text-[11px] text-gray-500 mt-1">
-                        Leave blank to fall back to <code class="bg-gray-100 px-1 rounded">TELEGRAM_BOT_TOKEN</code> in your server environment.
-                    </p>
+                    <div class="flex flex-wrap items-center justify-between gap-2 mt-1.5">
+                        <p class="text-[11px] text-gray-500">
+                            @if($hasDbToken)
+                                A bot token is saved (masked for security). Leave blank to keep it.
+                            @else
+                                Leave blank to fall back to <code class="bg-gray-100 px-1 rounded">TELEGRAM_BOT_TOKEN</code> in your server environment.
+                            @endif
+                        </p>
+                        @if($hasDbToken)
+                            <label class="inline-flex items-center gap-1.5 text-[11px] text-red-600 font-semibold cursor-pointer">
+                                <input type="checkbox" name="clear_bot_token" value="1" class="rounded border-gray-300 text-red-600 focus:ring-red-600">
+                                Clear saved token
+                            </label>
+                        @endif
+                    </div>
                 </div>
 
                 <div>

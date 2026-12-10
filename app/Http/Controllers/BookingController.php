@@ -18,6 +18,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class BookingController extends Controller
@@ -119,6 +121,15 @@ class BookingController extends Controller
             : collect();
 
         $settings = PaymentSetting::current();
+        $methodAllowed = ($validated['payment_method'] === 'credit_card' && $settings->credit_card_enabled)
+            || PaymentMethod::where('code', $validated['payment_method'])->where('is_enabled', true)->exists();
+
+        if (! $methodAllowed) {
+            throw ValidationException::withMessages([
+                'payment_method' => 'The selected payment method is not currently available.',
+            ]);
+        }
+
         $breakdown = $pricingService->calculateBreakdown(
             $vehicle,
             $pickup,
@@ -129,17 +140,21 @@ class BookingController extends Controller
             $settings
         );
 
-        $licenseImagePath = $request->file('drivers_license_image')->store('renter-ids', 'public');
-        $govIdImagePath = $request->file('government_id_image')->store('renter-ids', 'public');
+        $licenseImagePath = null;
+        $govIdImagePath = null;
 
-        $booking = DB::transaction(function () use ($validated, $vehicle, $pickup, $return, $breakdown, $availabilityService, $licenseImagePath, $govIdImagePath) {
-            $lockedVehicle = Vehicle::where('id', $vehicle->id)->lockForUpdate()->firstOrFail();
+        try {
+            $booking = DB::transaction(function () use ($request, $validated, $vehicle, $pickup, $return, $breakdown, $availabilityService, &$licenseImagePath, &$govIdImagePath) {
+                $lockedVehicle = Vehicle::where('id', $vehicle->id)->lockForUpdate()->firstOrFail();
 
-            if (! $availabilityService->isVehicleAvailable($lockedVehicle, $pickup, $return)) {
-                return null;
-            }
+                if (! $availabilityService->isVehicleAvailable($lockedVehicle, $pickup, $return)) {
+                    return null;
+                }
 
-            $booking = Booking::create([
+                $licenseImagePath = $request->file('drivers_license_image')->store('renter-ids', 'local');
+                $govIdImagePath = $request->file('government_id_image')->store('renter-ids', 'local');
+
+                $booking = Booking::create([
                 'booking_code' => Booking::generateCode(),
                 'vehicle_id' => $lockedVehicle->id,
                 'renter_name' => $validated['renter_name'],
@@ -184,8 +199,14 @@ class BookingController extends Controller
                 ]);
             }
 
-            return $booking;
-        });
+                return $booking;
+            });
+        } catch (\Throwable $e) {
+            foreach (array_filter([$licenseImagePath, $govIdImagePath]) as $path) {
+                Storage::disk('local')->delete($path);
+            }
+            throw $e;
+        }
 
         if (! $booking) {
             return back()
@@ -198,17 +219,27 @@ class BookingController extends Controller
         return redirect()->route('booking.contract', $booking);
     }
 
-    public function contract(Booking $booking): View
+    public function contract(Booking $booking): View|RedirectResponse
     {
+        if ($booking->status !== 'pending_payment') {
+            return redirect()->route('booking.confirmation', $booking);
+        }
+
         $booking->load(['vehicle', 'addons']);
 
         return view('booking.contract', [
             'booking' => $booking,
+            'paymentSettings' => PaymentSetting::current(),
         ]);
     }
 
     public function acceptContract(Request $request, Booking $booking, TelegramNotifier $telegram): RedirectResponse
     {
+        if ($booking->status !== 'pending_payment') {
+            return redirect()->route('booking.confirmation', $booking)
+                ->withErrors(['agree_terms' => 'This rental agreement can no longer be modified.']);
+        }
+
         $validated = $request->validate([
             'agree_terms' => ['accepted'],
             'contract_signature_name' => ['required', 'string', 'min:2', 'max:120'],
@@ -229,6 +260,10 @@ class BookingController extends Controller
 
     public function payment(Booking $booking): View|RedirectResponse
     {
+        if ($booking->status !== 'pending_payment') {
+            return redirect()->route('booking.confirmation', $booking);
+        }
+
         if (! $booking->contract_accepted_at) {
             return redirect()->route('booking.contract', $booking)
                 ->withErrors(['agree_terms' => 'Please review and accept the rental agreement first.']);
@@ -251,43 +286,73 @@ class BookingController extends Controller
         AvailabilityService $availabilityService,
         TelegramNotifier $telegram
     ): RedirectResponse {
+        if (! $booking->contract_accepted_at) {
+            return redirect()->route('booking.contract', $booking)
+                ->withErrors(['agree_terms' => 'Please review and accept the rental agreement first.']);
+        }
+
+        if ($booking->status !== 'pending_payment') {
+            return redirect()->route('booking.confirmation', $booking)
+                ->withErrors(['proof_image' => 'This booking is no longer awaiting payment proof submission.']);
+        }
+
         $validated = $request->validate([
             'reference_number' => ['required', 'string', 'max:100'],
             'proof_image' => ['required', 'image', 'max:5120'],
         ]);
 
-        $payment = DB::transaction(function () use ($request, $validated, $booking, $availabilityService) {
-            $lockedVehicle = Vehicle::where('id', $booking->vehicle_id)->lockForUpdate()->firstOrFail();
+        $proofPath = null;
 
-            if (! $availabilityService->isVehicleAvailable(
-                $lockedVehicle,
-                $booking->pickup_datetime,
-                $booking->return_datetime,
-                $booking->id
-            )) {
-                return null;
+        try {
+            $result = DB::transaction(function () use ($request, $validated, $booking, $availabilityService, &$proofPath) {
+                $lockedBooking = Booking::where('id', $booking->id)->lockForUpdate()->firstOrFail();
+
+                if ($lockedBooking->status !== 'pending_payment') {
+                    return 'invalid_status';
+                }
+
+                $lockedVehicle = Vehicle::where('id', $lockedBooking->vehicle_id)->lockForUpdate()->firstOrFail();
+
+                if (! $availabilityService->isVehicleAvailable(
+                    $lockedVehicle,
+                    $lockedBooking->pickup_datetime,
+                    $lockedBooking->return_datetime,
+                    $lockedBooking->id
+                )) {
+                    return 'unavailable';
+                }
+
+                $proofPath = $request->file('proof_image')->store('payment-proofs', 'local');
+
+                $payment = BookingPayment::create([
+                    'booking_id' => $lockedBooking->id,
+                    'payment_type' => $lockedBooking->payment_option === 'full' ? 'full' : 'down_payment',
+                    'payment_method' => $lockedBooking->payment_method,
+                    'amount' => $lockedBooking->amount_due_now,
+                    'reference_number' => $validated['reference_number'],
+                    'proof_image_path' => $proofPath,
+                    'status' => 'pending',
+                ]);
+
+                $lockedBooking->update([
+                    'status' => 'payment_submitted',
+                ]);
+
+                return $payment;
+            });
+        } catch (\Throwable $e) {
+            if ($proofPath) {
+                Storage::disk('local')->delete($proofPath);
             }
+            throw $e;
+        }
 
-            $path = $request->file('proof_image')->store('payment-proofs', 'public');
+        if ($result === 'invalid_status') {
+            return redirect()->route('booking.confirmation', $booking)
+                ->withErrors(['proof_image' => 'This booking is no longer awaiting payment proof submission.']);
+        }
 
-            $payment = BookingPayment::create([
-                'booking_id' => $booking->id,
-                'payment_type' => $booking->payment_option === 'full' ? 'full' : 'down_payment',
-                'payment_method' => $booking->payment_method,
-                'amount' => $booking->amount_due_now,
-                'reference_number' => $validated['reference_number'],
-                'proof_image_path' => $path,
-                'status' => 'pending',
-            ]);
-
-            $booking->update([
-                'status' => 'payment_submitted',
-            ]);
-
-            return $payment;
-        });
-
-        if (! $payment) {
+        if ($result === 'unavailable') {
             return back()
                 ->withInput()
                 ->withErrors([
@@ -295,7 +360,7 @@ class BookingController extends Controller
                 ]);
         }
 
-        $telegram->notifyPaymentSubmitted($booking, $payment);
+        $telegram->notifyPaymentSubmitted($booking->fresh(), $result);
 
         return redirect()->route('booking.confirmation', $booking);
     }

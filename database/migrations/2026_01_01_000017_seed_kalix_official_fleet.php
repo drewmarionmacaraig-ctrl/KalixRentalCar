@@ -43,11 +43,11 @@ return new class extends Migration
             . "Why Is It Important? Having premium insurance gives you added peace of mind and financial protection. In case of an accident involving significant expenses, the insurance can provide up to ₱200,000 in coverage, subject to the policy's terms and conditions.";
 
         foreach ($fleet as $item) {
-            $vehicle = Vehicle::where('name', $item['name'])->first();
+            $vehicle = Vehicle::withoutGlobalScopes()->where('name', $item['name'])->first();
 
             if (! $vehicle) {
                 $baseSlug = Str::slug($item['name']);
-                $slug = Vehicle::where('slug', $baseSlug)->exists()
+                $slug = Vehicle::withoutGlobalScopes()->where('slug', $baseSlug)->exists()
                     ? $baseSlug . '-' . Str::lower(Str::random(4))
                     : $baseSlug;
 

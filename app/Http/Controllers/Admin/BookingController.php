@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\BookingExtension;
 use App\Models\BookingPayment;
+use App\Models\Vehicle;
 use App\Services\AvailabilityService;
 use App\Services\PricingService;
 use App\Services\TelegramNotifier;
@@ -13,7 +14,10 @@ use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class BookingController extends Controller
 {
@@ -50,6 +54,16 @@ class BookingController extends Controller
 
     public function approvePayment(Booking $booking, BookingPayment $payment, TelegramNotifier $telegram): RedirectResponse
     {
+        abort_unless($payment->booking_id === $booking->id, 404);
+
+        if ($payment->status !== 'pending') {
+            return back()->withErrors(['payment' => 'Only pending payment proofs can be approved.']);
+        }
+
+        if (! in_array($booking->status, ['pending_payment', 'payment_submitted'], true)) {
+            return back()->withErrors(['payment' => 'This booking can no longer be confirmed from its current status.']);
+        }
+
         $payment->update([
             'status' => 'verified',
             'verified_by' => Auth::id(),
@@ -57,9 +71,7 @@ class BookingController extends Controller
             'rejection_reason' => null,
         ]);
 
-        if (in_array($booking->status, ['pending_payment', 'payment_submitted'], true)) {
-            $booking->update(['status' => 'confirmed']);
-        }
+        $booking->update(['status' => 'confirmed']);
 
         $telegram->notifyBookingStatusUpdated($booking, 'Payment Verified & Booking Confirmed');
 
@@ -68,6 +80,12 @@ class BookingController extends Controller
 
     public function rejectPayment(Request $request, Booking $booking, BookingPayment $payment, TelegramNotifier $telegram): RedirectResponse
     {
+        abort_unless($payment->booking_id === $booking->id, 404);
+
+        if ($payment->status !== 'pending') {
+            return back()->withErrors(['payment' => 'Only pending payment proofs can be rejected.']);
+        }
+
         $validated = $request->validate([
             'rejection_reason' => ['required', 'string', 'max:500'],
         ]);
@@ -79,7 +97,9 @@ class BookingController extends Controller
             'rejection_reason' => $validated['rejection_reason'],
         ]);
 
-        $booking->update(['status' => 'pending_payment']);
+        if (in_array($booking->status, ['pending_payment', 'payment_submitted'], true)) {
+            $booking->update(['status' => 'pending_payment']);
+        }
 
         $telegram->notifyBookingStatusUpdated($booking, 'Payment Proof Rejected', 'Reason: ' . $validated['rejection_reason']);
 
@@ -88,6 +108,10 @@ class BookingController extends Controller
 
     public function markRented(Request $request, Booking $booking, TelegramNotifier $telegram): RedirectResponse
     {
+        if ($booking->status !== 'confirmed') {
+            return back()->withErrors(['status' => 'Only confirmed bookings can be marked as rented.']);
+        }
+
         $checklist = $request->input('checklist', []);
 
         $booking->update([
@@ -110,6 +134,10 @@ class BookingController extends Controller
 
     public function markCompleted(Request $request, Booking $booking, TelegramNotifier $telegram): RedirectResponse
     {
+        if ($booking->status !== 'rented') {
+            return back()->withErrors(['status' => 'Only currently rented bookings can be completed.']);
+        }
+
         $checklist = $request->input('checklist', []);
 
         $booking->update([
@@ -134,11 +162,51 @@ class BookingController extends Controller
 
     public function cancel(Booking $booking, TelegramNotifier $telegram): RedirectResponse
     {
+        if (in_array($booking->status, ['completed', 'cancelled'], true)) {
+            return back()->withErrors(['status' => 'Completed or already cancelled bookings cannot be cancelled.']);
+        }
+
         $booking->update(['status' => 'cancelled']);
         $this->syncVehicleStatus($booking->vehicle);
         $telegram->notifyBookingStatusUpdated($booking, 'Booking Cancelled');
 
         return back()->with('success', 'Booking cancelled.');
+    }
+
+    public function document(Booking $booking, string $type): BinaryFileResponse
+    {
+        $path = match ($type) {
+            'license' => $booking->drivers_license_image_path,
+            'government_id' => $booking->government_id_image_path,
+            default => null,
+        };
+
+        return $this->serveStoredImage($path);
+    }
+
+    public function paymentProof(Booking $booking, BookingPayment $payment): BinaryFileResponse
+    {
+        abort_unless($payment->booking_id === $booking->id, 404);
+
+        return $this->serveStoredImage($payment->proof_image_path);
+    }
+
+    /**
+     * Serve protected private uploads (with public-disk fallback for legacy pre-fix rows).
+     */
+    private function serveStoredImage(?string $path): BinaryFileResponse
+    {
+        abort_unless($path, 404);
+
+        foreach (['local', 'public'] as $disk) {
+            if (Storage::disk($disk)->exists($path)) {
+                return response()->file(Storage::disk($disk)->path($path), [
+                    'Cache-Control' => 'private, no-store, max-age=0',
+                ]);
+            }
+        }
+
+        abort(404);
     }
 
     private function syncVehicleStatus(\App\Models\Vehicle $vehicle): void
@@ -160,7 +228,12 @@ class BookingController extends Controller
         Booking $booking,
         AvailabilityService $availabilityService,
         PricingService $pricingService
-    ): View {
+    ): View|RedirectResponse {
+        if (! in_array($booking->status, ['confirmed', 'rented'], true)) {
+            return redirect()->route('admin.bookings.show', $booking)
+                ->withErrors(['status' => 'Only confirmed or currently rented bookings can be extended.']);
+        }
+
         $booking->load('vehicle');
 
         $proposedReturn = $request->filled('new_return_datetime')
@@ -198,6 +271,11 @@ class BookingController extends Controller
         PricingService $pricingService,
         TelegramNotifier $telegram
     ): RedirectResponse {
+        if (! in_array($booking->status, ['confirmed', 'rented'], true)) {
+            return redirect()->route('admin.bookings.show', $booking)
+                ->withErrors(['status' => 'Only confirmed or currently rented bookings can be extended.']);
+        }
+
         $validated = $request->validate([
             'new_return_datetime' => ['required', 'date', 'after:' . $booking->return_datetime->toDateTimeString()],
             'rate_per_day' => ['required', 'numeric', 'min:0'],
@@ -205,12 +283,45 @@ class BookingController extends Controller
         ]);
 
         $newReturn = Carbon::parse($validated['new_return_datetime']);
-        $conflict = $availabilityService->findConflictingBooking(
-            $booking->vehicle,
-            $booking->return_datetime,
-            $newReturn,
-            $booking->id
-        );
+        $extraDays = $pricingService->calculateDays($booking->return_datetime, $newReturn);
+        $ratePerDay = (float) $validated['rate_per_day'];
+        $addedAmount = round($extraDays * $ratePerDay, 2);
+
+        $conflict = DB::transaction(function () use ($booking, $newReturn, $extraDays, $ratePerDay, $addedAmount, $validated, $availabilityService) {
+            $lockedVehicle = Vehicle::where('id', $booking->vehicle_id)->lockForUpdate()->firstOrFail();
+
+            $conflict = $availabilityService->findConflictingBooking(
+                $lockedVehicle,
+                $booking->return_datetime,
+                $newReturn,
+                $booking->id
+            );
+
+            if ($conflict) {
+                return $conflict;
+            }
+
+            BookingExtension::create([
+                'booking_id' => $booking->id,
+                'previous_return_datetime' => $booking->return_datetime,
+                'new_return_datetime' => $newReturn,
+                'extra_days' => $extraDays,
+                'rate_per_day' => $ratePerDay,
+                'total_added_amount' => $addedAmount,
+                'notes' => $validated['notes'] ?? null,
+                'approved_by' => Auth::id(),
+            ]);
+
+            $booking->update([
+                'return_datetime' => $newReturn,
+                'total_days' => $booking->total_days + $extraDays,
+                'base_amount' => (float) $booking->base_amount + $addedAmount,
+                'total_amount' => (float) $booking->total_amount + $addedAmount,
+                'remaining_balance' => (float) $booking->remaining_balance + $addedAmount,
+            ]);
+
+            return null;
+        });
 
         if ($conflict) {
             return redirect()
@@ -221,29 +332,6 @@ class BookingController extends Controller
                 ])
                 ->withErrors(['conflict' => "Schedule conflict with booking {$conflict->booking_code} ({$conflict->pickup_datetime->format('M d, g:i A')} – {$conflict->return_datetime->format('M d, g:i A')})."]);
         }
-
-        $extraDays = $pricingService->calculateDays($booking->return_datetime, $newReturn);
-        $ratePerDay = (float) $validated['rate_per_day'];
-        $addedAmount = round($extraDays * $ratePerDay, 2);
-
-        BookingExtension::create([
-            'booking_id' => $booking->id,
-            'previous_return_datetime' => $booking->return_datetime,
-            'new_return_datetime' => $newReturn,
-            'extra_days' => $extraDays,
-            'rate_per_day' => $ratePerDay,
-            'total_added_amount' => $addedAmount,
-            'notes' => $validated['notes'] ?? null,
-            'approved_by' => Auth::id(),
-        ]);
-
-        $booking->update([
-            'return_datetime' => $newReturn,
-            'total_days' => $booking->total_days + $extraDays,
-            'base_amount' => (float) $booking->base_amount + $addedAmount,
-            'total_amount' => (float) $booking->total_amount + $addedAmount,
-            'remaining_balance' => (float) $booking->remaining_balance + $addedAmount,
-        ]);
 
         $telegram->notifyBookingStatusUpdated(
             $booking,
