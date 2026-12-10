@@ -1,10 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
 @php
-    $metaTitle = trim($__env->yieldContent('title')) ?: 'Kalix Car Rental Palawan — Drive More, Explore More';
+    $metaTitle = trim($__env->yieldContent('title')) ?: 'Kalix Car Rental Palawan — Affordable Cars, SUVs & Vans in Puerto Princesa';
     $metaDescription = trim($__env->yieldContent('meta_description'))
         ?: 'Affordable, clean self-drive and chauffeur-driven cars, SUVs, vans, pickups, and motorcycles for rent in Puerto Princesa and Palawan.';
+    $metaKeywords = trim($__env->yieldContent('meta_keywords'))
+        ?: 'Kalix Car Rental Palawan, car rental Puerto Princesa, Palawan car rental, self drive car rental Puerto Princesa, van rental Palawan, SUV rental Palawan, motorcycle rental Puerto Princesa, El Nido car rental';
     $metaImage = trim($__env->yieldContent('meta_image')) ?: asset('images/kalix-logo.jpg');
+    $metaImageAlt = trim($__env->yieldContent('meta_image_alt')) ?: $metaTitle;
     $canonicalUrl = trim($__env->yieldContent('canonical')) ?: url()->current();
     $metaRobots = trim($__env->yieldContent('meta_robots')) ?: 'index, follow';
     $ogType = trim($__env->yieldContent('og_type')) ?: 'website';
@@ -15,7 +18,11 @@
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <title>{{ $metaTitle }}</title>
     <meta name="description" content="{{ $metaDescription }}">
+    <meta name="keywords" content="{{ $metaKeywords }}">
     <meta name="robots" content="{{ $metaRobots }}">
+    <meta name="author" content="KLX Affordable Cars for Rent – Palawan">
+    <meta name="geo.region" content="PH-PLW">
+    <meta name="geo.placename" content="Puerto Princesa City, Palawan">
     <meta name="theme-color" content="#DC2626">
     <link rel="canonical" href="{{ $canonicalUrl }}">
     <link rel="sitemap" type="application/xml" title="Sitemap" href="{{ route('sitemap.xml') }}">
@@ -27,6 +34,7 @@
     <meta property="og:description" content="{{ $metaDescription }}">
     <meta property="og:url" content="{{ $canonicalUrl }}">
     <meta property="og:image" content="{{ $metaImage }}">
+    <meta property="og:image:alt" content="{{ $metaImageAlt }}">
     <meta property="og:locale" content="en_PH">
 
     {{-- Twitter / X Link Preview --}}
@@ -34,10 +42,12 @@
     <meta name="twitter:title" content="{{ $metaTitle }}">
     <meta name="twitter:description" content="{{ $metaDescription }}">
     <meta name="twitter:image" content="{{ $metaImage }}">
+    <meta name="twitter:image:alt" content="{{ $metaImageAlt }}">
 
     <link rel="icon" type="image/jpeg" href="{{ asset('images/kalix-icon.jpg') }}">
     <link rel="apple-touch-icon" href="{{ asset('images/kalix-icon.jpg') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @stack('structured_data')
 </head>
 <body class="min-h-screen flex flex-col bg-white text-gray-900">
     {{-- Top Info Bar --}}

@@ -1,8 +1,54 @@
 @extends('layouts.app')
 
-@section('title', $vehicle->name . ' — Kalix Car Rental Palawan')
+@section('title', $vehicle->name . ' Rental in Palawan — Kalix Car Rental Puerto Princesa')
 @section('meta_description', "Rent {$vehicle->name} ({$vehicle->category}, {$vehicle->fuel_type}) for ₱" . number_format((float) $vehicle->daily_rate, 0) . '/day in Puerto Princesa, Palawan with live unit availability.')
+@section('meta_keywords', "{$vehicle->name}, rent {$vehicle->name} Palawan, {$vehicle->category} rental Puerto Princesa, Palawan car rental, Kalix Car Rental")
 @section('meta_image', $vehicle->image_url)
+@section('meta_image_alt', "{$vehicle->name} — {$vehicle->category} for rent in Puerto Princesa, Palawan")
+@section('og_type', 'product')
+
+@php
+    $vehicleSchemas = [
+        [
+            '@context' => 'https://schema.org',
+            '@type' => 'BreadcrumbList',
+            'itemListElement' => [
+                ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => route('home')],
+                ['@type' => 'ListItem', 'position' => 2, 'name' => 'Vehicles', 'item' => route('catalog.index')],
+                ['@type' => 'ListItem', 'position' => 3, 'name' => $vehicle->category, 'item' => route('catalog.index', ['category' => $vehicle->category])],
+                ['@type' => 'ListItem', 'position' => 4, 'name' => $vehicle->name, 'item' => route('catalog.show', $vehicle)],
+            ],
+        ],
+        [
+            '@context' => 'https://schema.org',
+            '@type' => 'Product',
+            'name' => $vehicle->name . ' Rental — Puerto Princesa, Palawan',
+            'image' => collect([$vehicle->image_url])->merge($vehicle->images->pluck('url'))->unique()->values()->all(),
+            'description' => $vehicle->description ?: "Clean and reliable {$vehicle->name} ({$vehicle->category}, {$vehicle->fuel_type}) available for self-drive or with-driver rental in Puerto Princesa and Palawan.",
+            'category' => $vehicle->category,
+            'brand' => [
+                '@type' => 'Brand',
+                'name' => 'Kalix Car Rental Palawan',
+            ],
+            'offers' => [
+                '@type' => 'Offer',
+                'url' => route('catalog.show', $vehicle),
+                'priceCurrency' => 'PHP',
+                'price' => number_format((float) $vehicle->daily_rate, 2, '.', ''),
+                'availability' => $vehicle->status === 'maintenance' || ($availability['available_units'] ?? 0) <= 0
+                    ? 'https://schema.org/OutOfStock'
+                    : 'https://schema.org/InStock',
+                'areaServed' => 'Puerto Princesa & Palawan, Philippines',
+            ],
+        ],
+    ];
+@endphp
+
+@push('structured_data')
+    @foreach($vehicleSchemas as $schema)
+        <x-json-ld :schema="$schema" />
+    @endforeach
+@endpush
 
 @section('content')
     @php
@@ -24,7 +70,7 @@
                 <div class="lg:col-span-7 space-y-6">
                     <div x-data="{ activeImage: '{{ $gallery->first() }}' }" class="bg-white rounded-2xl border border-gray-200 overflow-hidden p-4 space-y-3">
                         <div class="relative aspect-[16/10] bg-gray-100 rounded-xl overflow-hidden">
-                            <img :src="activeImage" alt="{{ $vehicle->name }}" class="w-full h-full object-cover">
+                            <img :src="activeImage" alt="{{ $vehicle->name }} ({{ $vehicle->category }}) for rent in Puerto Princesa, Palawan" class="w-full h-full object-cover">
                             <div class="absolute top-3 left-3">
                                 <x-status-badge :status="$vehicle->status" />
                             </div>

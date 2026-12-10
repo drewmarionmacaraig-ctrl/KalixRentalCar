@@ -44,24 +44,42 @@ class KalixRentalFlowTest extends TestCase
 
     public function test_public_pages_render_successfully(): void
     {
-        $this->get(route('home'))->assertOk()->assertSee('Drive more.');
         $this->get(route('home'))
             ->assertOk()
             ->assertSee('Drive more.')
+            ->assertSee('Frequently asked questions')
             ->assertSee('rel="canonical"', false)
             ->assertSee('rel="sitemap"', false)
             ->assertSee('property="og:title"', false)
             ->assertSee('property="og:image"', false)
-            ->assertSee('name="twitter:card"', false);
+            ->assertSee('name="twitter:card"', false)
+            ->assertSee('name="geo.region" content="PH-PLW"', false)
+            ->assertSee('application/ld+json', false)
+            ->assertSee('"@type":"AutoRental"', false)
+            ->assertSee('"@type":"FAQPage"', false);
 
-        $this->get(route('catalog.index'))->assertOk()->assertSee('Browse vehicles');
+        $this->get(route('catalog.index'))
+            ->assertOk()
+            ->assertSee('Browse vehicles')
+            ->assertSee('"@type":"ItemList"', false);
+
+        $this->get(route('catalog.index', ['category' => 'SUV']))
+            ->assertOk()
+            ->assertSee('SUV rentals in Palawan')
+            ->assertSee('rel="canonical" href="' . route('catalog.index', ['category' => 'SUV']) . '"', false);
+
+        $this->get(route('catalog.index', ['search' => 'Wigo']))
+            ->assertOk()
+            ->assertSee('<meta name="robots" content="noindex, follow">', false);
 
         $vehicle = Vehicle::where('status', 'available')->firstOrFail();
-        $this->get(route('catalog.show', $vehicle))->assertOk()->assertSee($vehicle->name);
         $this->get(route('catalog.show', $vehicle))
             ->assertOk()
             ->assertSee($vehicle->name)
-            ->assertSee('content="' . $vehicle->image_url . '"', false);
+            ->assertSee('content="' . $vehicle->image_url . '"', false)
+            ->assertSee('content="product"', false)
+            ->assertSee('"@type":"Product"', false)
+            ->assertSee('"@type":"BreadcrumbList"', false);
 
         $this->get(route('booking.checkout', $vehicle))
             ->assertOk()
@@ -73,7 +91,16 @@ class KalixRentalFlowTest extends TestCase
         $this->get(route('pages.privacy'))->assertOk()->assertSee('Data Privacy Policy');
         $this->get(route('pages.cookies'))->assertOk()->assertSee('Cookies Policy');
         $this->get(route('pages.sitemap'))->assertOk()->assertSee('Site Map')->assertSee($vehicle->name);
-        $this->get(route('sitemap.xml'))->assertOk()->assertHeader('Content-Type', 'application/xml');
+        $this->get(route('sitemap.xml'))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/xml')
+            ->assertSee('xmlns:image=', false)
+            ->assertSee('<image:loc>' . $vehicle->image_url . '</image:loc>', false);
+
+        $this->get(route('robots.txt'))
+            ->assertOk()
+            ->assertSee('Disallow: /admin')
+            ->assertSee('Sitemap: ' . route('sitemap.xml'));
     }
 
     public function test_inquiry_submission_persists_to_database(): void

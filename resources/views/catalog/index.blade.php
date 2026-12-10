@@ -1,14 +1,83 @@
 @extends('layouts.app')
 
-@section('title', 'Browse Vehicles — Kalix Car Rental Palawan')
-@section('meta_description', 'Browse our full Puerto Princesa & Palawan rental fleet—Honda motorcycles, Wigo, Vios, Innova, Fortuner, Hiace vans, Hilux, Jimny, and BYD Seal 5.')
+@php
+    $activeCategory = request('category');
+    $hasExtraQuery = request()->hasAny(['search', 'pickup_datetime', 'return_datetime', 'max_price', 'fuel_type', 'transmission', 'seats', 'available_only']);
+    $isPureCategoryPage = $activeCategory && ! $hasExtraQuery;
+
+    $catalogTitle = $isPureCategoryPage
+        ? "{$activeCategory} Rentals in Puerto Princesa, Palawan — Kalix Car Rental"
+        : 'Browse Rental Cars, SUVs, Vans & Motorcycles — Kalix Car Rental Palawan';
+
+    $catalogDesc = $isPureCategoryPage
+        ? "Rent clean, reliable {$activeCategory} units in Puerto Princesa and Palawan with live unit availability, transparent rates, and digital booking."
+        : 'Browse our full Puerto Princesa & Palawan rental fleet—Honda motorcycles, Wigo, Vios, Innova, Fortuner, Hiace vans, Hilux, Jimny, and BYD Seal 5.';
+
+    $catalogCanonical = $isPureCategoryPage
+        ? route('catalog.index', ['category' => $activeCategory])
+        : route('catalog.index');
+
+    $catalogSchemas = [
+        [
+            '@context' => 'https://schema.org',
+            '@type' => 'BreadcrumbList',
+            'itemListElement' => array_values(array_filter([
+                ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => route('home')],
+                ['@type' => 'ListItem', 'position' => 2, 'name' => 'Vehicles', 'item' => route('catalog.index')],
+                $isPureCategoryPage ? ['@type' => 'ListItem', 'position' => 3, 'name' => $activeCategory, 'item' => $catalogCanonical] : null,
+            ])),
+        ],
+        [
+            '@context' => 'https://schema.org',
+            '@type' => 'ItemList',
+            'name' => $catalogTitle,
+            'numberOfItems' => $vehicles->count(),
+            'itemListElement' => $vehicles->values()->map(fn ($v, $idx) => [
+                '@type' => 'ListItem',
+                'position' => $idx + 1,
+                'name' => $v->name,
+                'url' => route('catalog.show', $v),
+            ])->all(),
+        ],
+    ];
+@endphp
+
+@section('title', $catalogTitle)
+@section('meta_description', $catalogDesc)
+@section('canonical', $catalogCanonical)
+@if($hasExtraQuery)
+    @section('meta_robots', 'noindex, follow')
+@endif
+
+@push('structured_data')
+    @foreach($catalogSchemas as $schema)
+        <x-json-ld :schema="$schema" />
+    @endforeach
+@endpush
 
 @section('content')
     <div class="bg-[#F8F9FA] min-h-screen py-10">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="mb-8">
-                <h1 class="text-3xl font-black text-gray-950">Browse vehicles</h1>
-                <p class="text-sm text-gray-600 mt-1">Find the right car for your Puerto Princesa or Palawan road trip.</p>
+            <div class="mb-8 space-y-4">
+                <div>
+                    <h1 class="text-3xl font-black text-gray-950">
+                        {{ $isPureCategoryPage ? "{$activeCategory} rentals in Palawan" : 'Browse vehicles' }}
+                    </h1>
+                    <p class="text-sm text-gray-600 mt-1">Find the right self-drive or chauffeur-driven car for your Puerto Princesa, Sabang, San Vicente, or El Nido road trip.</p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                    <a href="{{ route('catalog.index') }}"
+                       class="px-3.5 py-1.5 rounded-full border transition {{ ! $activeCategory ? 'bg-gray-950 text-white border-gray-950' : 'bg-white text-gray-700 border-gray-200 hover:border-red-500 hover:text-red-600' }}">
+                        All Vehicles
+                    </a>
+                    @foreach($categories as $cat)
+                        <a href="{{ route('catalog.index', ['category' => $cat]) }}"
+                           class="px-3.5 py-1.5 rounded-full border transition {{ $activeCategory === $cat ? 'bg-red-600 text-white border-red-600' : 'bg-white text-gray-700 border-gray-200 hover:border-red-500 hover:text-red-600' }}">
+                            {{ $cat }}
+                        </a>
+                    @endforeach
+                </div>
             </div>
 
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">

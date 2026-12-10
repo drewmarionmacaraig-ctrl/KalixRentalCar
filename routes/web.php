@@ -31,6 +31,7 @@ Route::get('/data-privacy', [PageController::class, 'privacy'])->name('pages.pri
 Route::get('/cookies-policy', [PageController::class, 'cookies'])->name('pages.cookies');
 Route::get('/sitemap', [PageController::class, 'sitemap'])->name('pages.sitemap');
 Route::get('/sitemap.xml', [PageController::class, 'sitemapXml'])->name('sitemap.xml');
+Route::get('/robots.txt', [PageController::class, 'robots'])->name('robots.txt');
 
 // 4-Step Booking Flow & Contract PDF
 Route::get('/book/{vehicle:slug}', [BookingController::class, 'checkout'])->name('booking.checkout');

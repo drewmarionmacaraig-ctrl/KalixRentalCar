@@ -22,7 +22,7 @@
 
 <div class="group bg-white rounded-2xl border border-gray-200 overflow-hidden hover:shadow-lg hover:border-gray-300 transition flex flex-col">
     <div class="relative aspect-[16/10] bg-gray-100 overflow-hidden">
-        <img src="{{ $vehicle->image_url }}" alt="{{ $vehicle->name }}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
+        <img src="{{ $vehicle->image_url }}" alt="{{ $vehicle->name }} — {{ $vehicle->category }} for rent in Puerto Princesa, Palawan" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
         <div class="absolute top-3 left-3">
             <x-status-badge :status="$effectiveStatus" />
         </div>

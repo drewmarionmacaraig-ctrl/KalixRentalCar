@@ -1,7 +1,85 @@
 @extends('layouts.app')
 
-@section('title', 'Kalix Car Rental Palawan — Drive More, Explore More')
-@section('meta_description', 'Rent inspected sedans, hatchbacks, SUVs, vans, pickups, and motorcycles in Puerto Princesa & Palawan with live unit availability and digital contracts.')
+@section('title', 'Kalix Car Rental Palawan — Affordable Cars, SUVs & Vans in Puerto Princesa')
+@section('meta_description', 'Rent clean, inspected self-drive or chauffeur-driven sedans, SUVs, MPVs, vans, pickups, and motorcycles in Puerto Princesa & Palawan from ₱450/day.')
+
+@php
+    $faqs = [
+        [
+            'q' => 'Where is Kalix Car Rental located in Puerto Princesa, Palawan?',
+            'a' => 'Our main garage is at Foton Tagburos, Puerto Princesa City, Palawan. We also arrange convenient Puerto Princesa Airport and city hotel delivery and pickup.',
+        ],
+        [
+            'q' => 'Do you offer both self-drive and with-driver car rentals?',
+            'a' => 'Yes. You can book a self-drive vehicle (with a valid Driver’s License and Government ID) or add an experienced local Palawan driver during checkout for El Nido, San Vicente, Port Barton, or Sabang trips.',
+        ],
+        [
+            'q' => 'How much are daily car and motorcycle rental rates in Palawan?',
+            'a' => 'Rates start at ₱450/day for motorcycles (Beat V3, Click V3, Aerox, ADV), ₱1,300/day for hatchbacks and sedans (Wigo, Vios), ₱2,200–₱2,700/day for MPVs/MPUVs, and ₱2,800–₱4,000/day for SUVs, 4x4 pickups, and Hiace/Urvan vans.',
+        ],
+        [
+            'q' => 'What documents and payment methods are required to reserve?',
+            'a' => 'Renters need a valid Driver’s License and one Government ID, plus online acceptance of our Car Rental Agreement. You can reserve via GCash, PalawanPay, Bank Transfer (BDO/BPI), or Credit Card.',
+        ],
+    ];
+
+    $homeSchemas = [
+        [
+            '@context' => 'https://schema.org',
+            '@type' => 'AutoRental',
+            'name' => 'Kalix Car Rental Palawan (KLX Affordable Cars for Rent)',
+            'url' => route('home'),
+            'image' => asset('images/kalix-logo.jpg'),
+            'logo' => asset('images/kalix-icon.jpg'),
+            'telephone' => '+63-907-883-8861',
+            'priceRange' => '₱450 - ₱4,000',
+            'address' => [
+                '@type' => 'PostalAddress',
+                'streetAddress' => 'Foton Tagburos',
+                'addressLocality' => 'Puerto Princesa City',
+                'addressRegion' => 'Palawan',
+                'postalCode' => '5300',
+                'addressCountry' => 'PH',
+            ],
+            'areaServed' => ['Puerto Princesa City', 'El Nido', 'San Vicente', 'Port Barton', 'Sabang', 'Palawan'],
+            'openingHoursSpecification' => [
+                '@type' => 'OpeningHoursSpecification',
+                'dayOfWeek' => ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+                'opens' => '06:00',
+                'closes' => '21:00',
+            ],
+        ],
+        [
+            '@context' => 'https://schema.org',
+            '@type' => 'WebSite',
+            'name' => 'Kalix Car Rental Palawan',
+            'url' => route('home'),
+            'potentialAction' => [
+                '@type' => 'SearchAction',
+                'target' => route('catalog.index') . '?search={search_term_string}',
+                'query-input' => 'required name=search_term_string',
+            ],
+        ],
+        [
+            '@context' => 'https://schema.org',
+            '@type' => 'FAQPage',
+            'mainEntity' => collect($faqs)->map(fn ($faq) => [
+                '@type' => 'Question',
+                'name' => $faq['q'],
+                'acceptedAnswer' => [
+                    '@type' => 'Answer',
+                    'text' => $faq['a'],
+                ],
+            ])->values()->all(),
+        ],
+    ];
+@endphp
+
+@push('structured_data')
+    @foreach($homeSchemas as $schema)
+        <x-json-ld :schema="$schema" />
+    @endforeach
+@endpush
 
 @section('content')
     {{-- Dark Hero Section --}}
@@ -82,7 +160,7 @@
     {{-- Ready-to-go rides --}}
     <section class="py-16 lg:py-20 bg-[#F8F9FA]">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
                 <div>
                     <span class="text-xs font-bold uppercase tracking-widest text-red-600">Our Fleet</span>
                     <h2 class="text-3xl font-black text-gray-950 mt-1">Ready-to-go rides</h2>
@@ -91,6 +169,17 @@
                     View all vehicles &rarr;
                 </a>
             </div>
+
+            @if($categories->isNotEmpty())
+                <div class="flex flex-wrap items-center gap-2 mb-8">
+                    @foreach($categories as $cat)
+                        <a href="{{ route('catalog.index', ['category' => $cat]) }}"
+                           class="px-3.5 py-1.5 rounded-full bg-white border border-gray-200 hover:border-red-500 hover:text-red-600 text-xs font-semibold text-gray-700 transition">
+                            {{ $cat }} Rentals
+                        </a>
+                    @endforeach
+                </div>
+            @endif
 
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 @foreach($featuredVehicles as $vehicle)
@@ -149,6 +238,25 @@
                     <div class="bg-[#141414] border border-white/10 rounded-xl p-5 space-y-2">
                         <h3 class="font-bold text-white text-sm">{{ $title }}</h3>
                         <p class="text-xs text-gray-400 leading-relaxed">{{ $desc }}</p>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    </section>
+
+    {{-- Local SEO FAQ Section --}}
+    <section class="py-16 bg-white border-t border-gray-100">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="max-w-2xl mb-10">
+                <span class="text-xs font-bold uppercase tracking-widest text-red-600">Palawan Rental Guide</span>
+                <h2 class="text-3xl font-black text-gray-950 mt-1">Frequently asked questions</h2>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                @foreach($faqs as $faq)
+                    <div class="bg-[#F8F9FA] rounded-2xl border border-gray-200 p-6 space-y-2">
+                        <h3 class="font-bold text-gray-950 text-sm sm:text-base">{{ $faq['q'] }}</h3>
+                        <p class="text-xs sm:text-sm text-gray-600 leading-relaxed">{{ $faq['a'] }}</p>
                     </div>
                 @endforeach
             </div>
