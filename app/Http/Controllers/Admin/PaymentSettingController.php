@@ -33,7 +33,7 @@ class PaymentSettingController extends Controller
             'methods.*.account_name' => ['nullable', 'string', 'max:120'],
             'methods.*.account_number' => ['nullable', 'string', 'max:80'],
             'methods.*.instructions' => ['nullable', 'string', 'max:255'],
-            'methods.*.qr_image' => ['nullable', 'image', 'max:4096'],
+            'methods.*.qr_image' => ['nullable', 'image', 'max:20480'],
         ]);
 
         $settings = PaymentSetting::current();
@@ -80,7 +80,7 @@ class PaymentSettingController extends Controller
             'account_name' => ['nullable', 'string', 'max:120'],
             'account_number' => ['nullable', 'string', 'max:80'],
             'instructions' => ['nullable', 'string', 'max:255'],
-            'qr_image' => ['nullable', 'image', 'max:4096'],
+            'qr_image' => ['nullable', 'image', 'max:20480'],
         ]);
 
         $code = Str::slug($validated['name'], '_');

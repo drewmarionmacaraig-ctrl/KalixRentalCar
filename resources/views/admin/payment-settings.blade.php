@@ -94,7 +94,7 @@
                                     <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-gray-950 hover:bg-gray-800 text-white text-xs font-semibold transition">
                                         <span x-text="qrPreview ? 'Change QR Code' : 'Upload QR Code'"></span>
                                     </span>
-                                    <span class="text-[11px] text-gray-500 truncate max-w-full" x-text="qrName || 'JPG, PNG, WEBP up to 4MB'"></span>
+                                    <span class="text-[11px] text-gray-500 truncate max-w-full" x-text="qrName || 'JPG, PNG, WEBP up to 20MB'"></span>
                                     <input type="file" name="methods[{{ $method->id }}][qr_image]" accept="image/*" @change="handleQr($event)" class="sr-only">
                                 </label>
                             </div>

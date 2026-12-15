@@ -82,7 +82,7 @@
                                     </svg>
                                     <span x-text="proofPreview ? 'Change Payment Proof' : 'Upload Payment Proof'"></span>
                                 </span>
-                                <span class="text-xs text-gray-500 truncate max-w-full" x-text="proofName || 'Accepted formats: JPG, PNG, WEBP up to 5MB'"></span>
+                                <span class="text-xs text-gray-500 truncate max-w-full" x-text="proofName || 'Accepted formats: JPG, PNG, WEBP up to 20MB'"></span>
                                 <input type="file" name="proof_image" accept="image/*" required @change="if($event.target.files[0]) { proofName = $event.target.files[0].name; proofPreview = URL.createObjectURL($event.target.files[0]); }" class="sr-only">
                             </label>
                         </div>

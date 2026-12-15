@@ -298,7 +298,7 @@ class BookingController extends Controller
 
         $validated = $request->validate([
             'reference_number' => ['required', 'string', 'max:100'],
-            'proof_image' => ['required', 'image', 'max:5120'],
+            'proof_image' => ['required', 'image', 'max:20480'],
         ]);
 
         $proofPath = null;
