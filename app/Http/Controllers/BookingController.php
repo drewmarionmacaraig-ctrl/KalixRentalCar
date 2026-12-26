@@ -302,11 +302,14 @@ class BookingController extends Controller
 
         $booking->load(['vehicle', 'addons', 'payments']);
         $settings = PaymentSetting::current();
-        $method = PaymentMethod::where('code', $booking->payment_method)->first();
+        $paymentMethods = PaymentMethod::enabled()->orderBy('sort_order')->orderBy('id')->get();
+        $method = $paymentMethods->firstWhere('code', $booking->payment_method)
+            ?? PaymentMethod::where('code', $booking->payment_method)->first();
 
         return view('booking.payment', [
             'booking' => $booking,
             'settings' => $settings,
+            'paymentMethods' => $paymentMethods,
             'method' => $method,
         ]);
     }
@@ -328,14 +331,31 @@ class BookingController extends Controller
         }
 
         $validated = $request->validate([
+            'payment_method' => ['nullable', 'string', 'max:80'],
+            'sender_method' => ['nullable', 'string', 'max:120'],
+            'sender_name' => ['nullable', 'string', 'max:120'],
             'reference_number' => ['required', 'string', 'max:100'],
             'proof_image' => ['required', 'image', 'max:20480'],
         ]);
 
+        $settings = PaymentSetting::current();
+        $chosenMethod = ! empty($validated['payment_method'])
+            ? $validated['payment_method']
+            : $booking->payment_method;
+
+        $methodAllowed = ($chosenMethod === 'credit_card' && $settings->credit_card_enabled)
+            || PaymentMethod::where('code', $chosenMethod)->where('is_enabled', true)->exists();
+
+        if (! $methodAllowed) {
+            throw ValidationException::withMessages([
+                'payment_method' => 'The selected payment method is not currently available.',
+            ]);
+        }
+
         $proofPath = null;
 
         try {
-            $result = DB::transaction(function () use ($request, $validated, $booking, $availabilityService, &$proofPath) {
+            $result = DB::transaction(function () use ($request, $validated, $booking, $chosenMethod, $settings, $availabilityService, &$proofPath) {
                 $lockedBooking = Booking::where('id', $booking->id)->lockForUpdate()->firstOrFail();
 
                 if ($lockedBooking->status !== 'pending_payment') {
@@ -356,21 +376,45 @@ class BookingController extends Controller
                     return 'unavailable';
                 }
 
+                $bookingUpdates = ['status' => 'payment_submitted'];
+                $amountDueNow = $lockedBooking->amount_due_now;
+
+                if ($chosenMethod !== $lockedBooking->payment_method) {
+                    $subtotalBeforeFee = round((float) $lockedBooking->base_amount + (float) $lockedBooking->addons_amount, 2);
+                    $processingFee = ($chosenMethod === 'credit_card' && $settings->credit_card_enabled)
+                        ? round($subtotalBeforeFee * ((float) $settings->credit_card_fee_percentage / 100), 2)
+                        : 0.0;
+                    $totalAmount = round($subtotalBeforeFee + $processingFee, 2);
+                    $downPaymentAmount = $lockedBooking->payment_option === 'full'
+                        ? $totalAmount
+                        : $settings->computeDownPayment($totalAmount);
+                    $remainingBalance = round(max(0, $totalAmount - $downPaymentAmount), 2);
+                    $amountDueNow = $lockedBooking->payment_option === 'full' ? $totalAmount : $downPaymentAmount;
+
+                    $bookingUpdates = array_merge($bookingUpdates, [
+                        'payment_method' => $chosenMethod,
+                        'processing_fee' => $processingFee,
+                        'total_amount' => $totalAmount,
+                        'down_payment_amount' => $downPaymentAmount,
+                        'remaining_balance' => $remainingBalance,
+                    ]);
+                }
+
                 $proofPath = $request->file('proof_image')->store('payment-proofs', 'local');
 
                 $payment = BookingPayment::create([
                     'booking_id' => $lockedBooking->id,
                     'payment_type' => $lockedBooking->payment_option === 'full' ? 'full' : 'down_payment',
-                    'payment_method' => $lockedBooking->payment_method,
-                    'amount' => $lockedBooking->amount_due_now,
+                    'payment_method' => $chosenMethod,
+                    'sender_method' => ! empty($validated['sender_method']) ? trim($validated['sender_method']) : null,
+                    'sender_name' => ! empty($validated['sender_name']) ? trim($validated['sender_name']) : null,
+                    'amount' => $amountDueNow,
                     'reference_number' => $validated['reference_number'],
                     'proof_image_path' => $proofPath,
                     'status' => 'pending',
                 ]);
 
-                $lockedBooking->update([
-                    'status' => 'payment_submitted',
-                ]);
+                $lockedBooking->update($bookingUpdates);
 
                 return $payment;
             });

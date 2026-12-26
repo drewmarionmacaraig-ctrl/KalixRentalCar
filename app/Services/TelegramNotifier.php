@@ -129,15 +129,19 @@ class TelegramNotifier
         $sentTo = $payment->payment_method_label
             . ($payment->sent_to_details ? ' (' . $payment->sent_to_details . ')' : '');
 
+        $paymentLines = [];
+        if ($payment->sent_from_summary) {
+            $paymentLines[] = '<b>Sent From:</b> ' . e($payment->sent_from_summary);
+        }
+        $paymentLines[] = '<b>Sent To:</b> ' . e($sentTo);
+        $paymentLines[] = '<b>Amount Submitted:</b> ₱' . number_format((float) $payment->amount, 2);
+        $paymentLines[] = '<b>Reference No.:</b> <code>' . e($payment->reference_number) . '</code>';
+        $paymentLines[] = '⏳ <i>Ready for Admin verification</i>';
+
         $lines = array_merge(
             ['💳 <b>Payment Proof Uploaded</b>', ''],
             $this->bookingLines($booking),
-            [
-                '<b>Sent To:</b> ' . e($sentTo),
-                '<b>Amount Submitted:</b> ₱' . number_format((float) $payment->amount, 2),
-                '<b>Reference No.:</b> <code>' . e($payment->reference_number) . '</code>',
-                '⏳ <i>Ready for Admin verification</i>',
-            ]
+            $paymentLines
         );
 
         $this->sendEvent(

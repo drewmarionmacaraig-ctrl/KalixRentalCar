@@ -14,6 +14,8 @@ class BookingPayment extends Model
         'booking_id',
         'payment_type',
         'payment_method',
+        'sender_method',
+        'sender_name',
         'amount',
         'reference_number',
         'proof_image_path',
@@ -74,6 +76,16 @@ class BookingPayment extends Model
         $parts = array_filter([
             $method->account_name,
             $method->account_number,
+        ]);
+
+        return $parts ? implode(' • ', $parts) : null;
+    }
+
+    public function getSentFromSummaryAttribute(): ?string
+    {
+        $parts = array_filter([
+            $this->sender_method,
+            $this->sender_name,
         ]);
 
         return $parts ? implode(' • ', $parts) : null;

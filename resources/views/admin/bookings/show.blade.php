@@ -254,10 +254,13 @@
                             <x-status-badge :status="$payment->status" />
                         </div>
                         <div class="text-xs text-gray-600 space-y-1">
+                            @if($payment->sent_from_summary)
+                                <div>Sent From: <strong class="text-gray-950">{{ $payment->sent_from_summary }}</strong></div>
+                            @endif
                             @if($payment->sent_to_details)
                                 <div>Sent To: <strong class="text-gray-950">{{ $payment->payment_method_label }} ({{ $payment->sent_to_details }})</strong></div>
                             @else
-                                <div>Method: <strong class="text-gray-950">{{ $payment->payment_method_label }}</strong></div>
+                                <div>Sent To: <strong class="text-gray-950">{{ $payment->payment_method_label }}</strong></div>
                             @endif
                             <div>Type: <strong class="text-gray-950">{{ $payment->payment_type === 'full' ? 'Full Payment' : 'Down Payment' }}</strong></div>
                             <div>Amount: <strong class="text-gray-950">₱{{ number_format((float) $payment->amount, 2) }}</strong></div>

@@ -113,6 +113,9 @@
                     @if($latestPayment)
                         <div class="rounded-xl border border-gray-200 bg-[#F8F9FA] p-4 text-xs text-gray-700 space-y-1.5">
                             <div class="text-[11px] font-bold uppercase tracking-wider text-gray-500">Payment Details Submitted</div>
+                            @if($latestPayment->sent_from_summary)
+                                <div>Sent From: <strong class="text-gray-950">{{ $latestPayment->sent_from_summary }}</strong></div>
+                            @endif
                             <div>Sent To: <strong class="text-gray-950">{{ $latestPayment->payment_method_label }}@if($latestPayment->sent_to_details) ({{ $latestPayment->sent_to_details }})@endif</strong></div>
                             <div>Amount Sent: <strong class="text-gray-950">₱{{ number_format((float) $latestPayment->amount, 2) }}</strong> ({{ $latestPayment->payment_type === 'full' ? 'Full Payment' : 'Down Payment' }})</div>
                             <div>Reference No.: <strong class="text-gray-950">{{ $latestPayment->reference_number ?? 'N/A' }}</strong></div>

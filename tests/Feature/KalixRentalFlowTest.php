@@ -1010,7 +1010,7 @@ class KalixRentalFlowTest extends TestCase
         $motoBooking = Booking::where('renter_name', 'Moto Rider')->firstOrFail();
         $this->assertEquals(650.00, (float) $motoBooking->addons_amount);
 
-        // 4-wheel Vehicle Delivery omitting addons[] enforces BOTH Carwash (300) + Delivery (650) = 950
+        // 4-wheel Vehicle Delivery initially picks Credit Card (+6% fee), then switches to GCash on Step 3 with Sent From = BDO
         $this->post(route('booking.checkout.store', $car), [
             'renter_name' => 'Car Renter A',
             'contact_no' => '0917-333-4444',
@@ -1024,33 +1024,44 @@ class KalixRentalFlowTest extends TestCase
             'pickup_location' => 'Astoria Palawan Hotel',
             'return_location' => 'PPS',
             'payment_option' => 'down_payment',
-            'payment_method' => 'gcash',
+            'payment_method' => 'credit_card',
         ]);
 
         $bookingA = Booking::where('renter_name', 'Car Renter A')->firstOrFail();
         $this->assertEquals(950.00, (float) $bookingA->addons_amount);
+        $this->assertGreaterThan(0.0, (float) $bookingA->processing_fee);
 
-        // 2. Sign contract & submit payment proof, verify "Sent To" details show on Confirmation & Admin
+        // 2. Sign contract, then switch payment method from credit_card -> gcash on Step 3 & submit Sent From details
         $this->post(route('booking.contract.accept', $bookingA), [
             'agree_terms' => '1',
             'contract_signature_name' => 'Car Renter A',
         ])->assertRedirect(route('booking.payment', $bookingA));
 
         $this->post(route('booking.payment.submit', $bookingA), [
+            'payment_method' => 'gcash',
+            'sender_method' => 'BDO',
+            'sender_name' => 'Car Renter A',
             'reference_number' => 'GCASH-778899',
             'proof_image' => UploadedFile::fake()->image('proof-a.jpg'),
         ])
             ->assertRedirect(route('booking.confirmation', $bookingA))
             ->assertSessionHas('auto_download_contract', true);
 
+        $bookingA->refresh();
+        $this->assertEquals('gcash', $bookingA->payment_method);
+        $this->assertEquals(0.00, (float) $bookingA->processing_fee);
+
         $this->get(route('booking.confirmation', $bookingA))
             ->assertOk()
+            ->assertSee('BDO')
             ->assertSee('GCash')
             ->assertSee('0907-883-8861')
             ->assertSee('GCASH-778899');
 
         $this->actingAs($admin)->get(route('admin.bookings.show', $bookingA))
             ->assertOk()
+            ->assertSee('Sent From:')
+            ->assertSee('BDO')
             ->assertSee('Sent To:')
             ->assertSee('GCash')
             ->assertSee('0907-883-8861');

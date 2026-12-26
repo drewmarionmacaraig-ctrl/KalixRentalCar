@@ -55,7 +55,10 @@
                                 {{ $b->pickup_datetime->format('M d, g:i A') }}<br>
                                 <span class="text-gray-400">to {{ $b->return_datetime->format('M d, g:i A') }}</span>
                             </td>
-                            <td class="px-5 py-3 font-bold text-gray-950">₱{{ number_format((float) $b->total_amount, 2) }}</td>
+                            <td class="px-5 py-3">
+                                <div class="font-bold text-gray-950">₱{{ number_format((float) $b->total_amount, 2) }}</div>
+                                <div class="text-[11px] text-gray-500">{{ $b->payment_method_label }}</div>
+                            </td>
                             <td class="px-5 py-3"><x-status-badge :status="$b->status" /></td>
                             <td class="px-5 py-3 text-right">
                                 <a href="{{ route('admin.bookings.show', $b) }}" class="px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-900 font-semibold transition">
