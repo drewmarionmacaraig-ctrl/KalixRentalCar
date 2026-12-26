@@ -82,12 +82,13 @@ class DatabaseSeeder extends Seeder
                     'is_active' => true,
                 ],
                 [
-                    'name' => 'Airport / Hotel Delivery & Pickup',
-                    'description' => 'Mandatory vehicle drop-off and pickup within Puerto Princesa City proper (editable in Admin).',
+                    'name' => 'Delivery Fee',
+                    'description' => 'Mandatory vehicle delivery fee when delivery is selected (rate editable in Admin).',
                     'pricing_type' => 'flat',
                     'price' => 500.00,
                     'applies_to_scope' => 'all',
-                    'is_mandatory' => true,
+                    'is_mandatory' => false,
+                    'is_delivery_fee' => true,
                     'is_active' => true,
                 ],
                 [

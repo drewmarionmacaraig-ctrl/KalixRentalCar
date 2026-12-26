@@ -84,8 +84,16 @@
             <label class="flex items-start gap-2.5 text-xs text-gray-700 cursor-pointer">
                 <input type="checkbox" name="is_mandatory" value="1" @checked(old('is_mandatory', $addon->is_mandatory)) class="mt-0.5 rounded border-gray-300 text-red-600 focus:ring-red-600">
                 <span>
-                    <strong class="text-gray-900">Mandatory (Required at checkout)</strong>
-                    <span class="block text-gray-500">Automatically included and locked on checkout for matching vehicles (e.g. Carwash Fee for 4-wheels, Delivery Fee).</span>
+                    <strong class="text-gray-900">Mandatory (Always required at checkout)</strong>
+                    <span class="block text-gray-500">Automatically included and locked on every booking for matching vehicles (e.g. Carwash Fee for 4-wheels).</span>
+                </span>
+            </label>
+
+            <label class="flex items-start gap-2.5 text-xs text-gray-700 cursor-pointer">
+                <input type="checkbox" name="is_delivery_fee" value="1" @checked(old('is_delivery_fee', $addon->is_delivery_fee)) class="mt-0.5 rounded border-gray-300 text-red-600 focus:ring-red-600">
+                <span>
+                    <strong class="text-gray-900">Delivery Only (Mandatory when customer chooses Vehicle Delivery)</strong>
+                    <span class="block text-gray-500">Free (₱0) when customer picks up at KLX Office; automatically charged &amp; locked when customer selects Vehicle Delivery.</span>
                 </span>
             </label>
 

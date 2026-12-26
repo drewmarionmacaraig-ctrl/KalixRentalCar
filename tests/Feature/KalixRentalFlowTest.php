@@ -411,8 +411,8 @@ class KalixRentalFlowTest extends TestCase
         ]);
 
         $booking = Booking::where('renter_name', 'Maria Client')->firstOrFail();
-        // 1000.00 (Wigo insurance 2d) + 300.00 (mandatory 4-wheel Carwash) + 500.00 (mandatory Delivery)
-        $this->assertEquals(1800.00, (float) $booking->addons_amount);
+        // 1000.00 (Wigo insurance 2d) + 300.00 (mandatory 4-wheel Carwash); no delivery fee on office pickup
+        $this->assertEquals(1300.00, (float) $booking->addons_amount);
         $this->assertTrue($booking->hasPremiumInsurance());
 
         // Contract page & PDF include the 20% downtime insurance clause
@@ -441,8 +441,8 @@ class KalixRentalFlowTest extends TestCase
         ]);
 
         $crossBooking = Booking::where('renter_name', 'Cross Check')->firstOrFail();
-        // Wigo insurance ignored; only mandatory 4-wheel Carwash (300) + Delivery (500) apply
-        $this->assertEquals(800.0, (float) $crossBooking->addons_amount);
+        // Wigo insurance ignored; only mandatory 4-wheel Carwash (300) applies on office pickup
+        $this->assertEquals(300.0, (float) $crossBooking->addons_amount);
         $this->assertFalse($crossBooking->hasPremiumInsurance());
 
         // Admin can delete add-on without breaking existing bookings
@@ -952,15 +952,15 @@ class KalixRentalFlowTest extends TestCase
 
         $admin = User::firstOrFail();
 
-        // 1. Admin edits Delivery Fee rate to 650; verify Motorcycle gets ONLY Delivery (650) while 4-Wheel gets Carwash (300) + Delivery (650) = 950
-        $deliveryAddon = Addon::where('is_mandatory', true)->where('applies_to_scope', 'all')->firstOrFail();
+        // 1. Admin edits Delivery Fee rate to 650; verify Office Pickup = no delivery fee, Vehicle Delivery = mandatory 650 delivery fee
+        $deliveryAddon = Addon::where('is_delivery_fee', true)->firstOrFail();
         $this->actingAs($admin)->put(route('admin.addons.update', $deliveryAddon), [
             'applies_to_scope' => 'all',
             'name' => $deliveryAddon->name,
             'description' => $deliveryAddon->description,
             'pricing_type' => 'flat',
             'price' => 650,
-            'is_mandatory' => '1',
+            'is_delivery_fee' => '1',
             'is_active' => '1',
         ])->assertRedirect(route('admin.addons.index'));
 
@@ -970,7 +970,27 @@ class KalixRentalFlowTest extends TestCase
         $pickup = now()->addDays(20)->setTime(9, 0)->format('Y-m-d\TH:i');
         $return = now()->addDays(22)->setTime(9, 0)->format('Y-m-d\TH:i');
 
-        // Motorcycle booking omitting addons[] still enforces mandatory Delivery (650) and excludes 4-wheel Carwash
+        // Motorcycle Office Pickup -> 0 addons (no Carwash, no Delivery Fee even if tampered in addons[])
+        $this->post(route('booking.checkout.store', $moto), [
+            'renter_name' => 'Moto Pickup Rider',
+            'contact_no' => '0917-111-0000',
+            'drivers_license_no' => 'DL-MOTOP',
+            'drivers_license_image' => UploadedFile::fake()->image('dlp.jpg'),
+            'government_id_no' => 'ID-MOTOP',
+            'government_id_image' => UploadedFile::fake()->image('idp.jpg'),
+            'pickup_datetime' => $pickup,
+            'return_datetime' => $return,
+            'fulfillment_type' => 'pickup',
+            'pickup_location' => 'Foton Tagburos, Puerto Princesa',
+            'return_location' => 'Foton Tagburos, Puerto Princesa',
+            'addons' => [$deliveryAddon->id],
+            'payment_option' => 'down_payment',
+            'payment_method' => 'gcash',
+        ]);
+        $motoPickupBooking = Booking::where('renter_name', 'Moto Pickup Rider')->firstOrFail();
+        $this->assertEquals(0.00, (float) $motoPickupBooking->addons_amount);
+
+        // Motorcycle Vehicle Delivery -> enforces mandatory Delivery (650) and excludes 4-wheel Carwash
         $this->post(route('booking.checkout.store', $moto), [
             'renter_name' => 'Moto Rider',
             'contact_no' => '0917-111-2222',
@@ -980,7 +1000,8 @@ class KalixRentalFlowTest extends TestCase
             'government_id_image' => UploadedFile::fake()->image('id.jpg'),
             'pickup_datetime' => $pickup,
             'return_datetime' => $return,
-            'pickup_location' => 'PPS',
+            'fulfillment_type' => 'delivery',
+            'pickup_location' => 'Puerto Princesa Airport',
             'return_location' => 'PPS',
             'payment_option' => 'down_payment',
             'payment_method' => 'gcash',
@@ -989,7 +1010,7 @@ class KalixRentalFlowTest extends TestCase
         $motoBooking = Booking::where('renter_name', 'Moto Rider')->firstOrFail();
         $this->assertEquals(650.00, (float) $motoBooking->addons_amount);
 
-        // 4-wheel booking omitting addons[] enforces BOTH Carwash (300) + Delivery (650) = 950
+        // 4-wheel Vehicle Delivery omitting addons[] enforces BOTH Carwash (300) + Delivery (650) = 950
         $this->post(route('booking.checkout.store', $car), [
             'renter_name' => 'Car Renter A',
             'contact_no' => '0917-333-4444',
@@ -999,7 +1020,8 @@ class KalixRentalFlowTest extends TestCase
             'government_id_image' => UploadedFile::fake()->image('id-a.jpg'),
             'pickup_datetime' => $pickup,
             'return_datetime' => $return,
-            'pickup_location' => 'PPS',
+            'fulfillment_type' => 'delivery',
+            'pickup_location' => 'Astoria Palawan Hotel',
             'return_location' => 'PPS',
             'payment_option' => 'down_payment',
             'payment_method' => 'gcash',

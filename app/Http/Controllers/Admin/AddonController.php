@@ -15,6 +15,7 @@ class AddonController extends Controller
     {
         $query = Addon::with('vehicle')
             ->orderByDesc('is_mandatory')
+            ->orderByDesc('is_delivery_fee')
             ->orderByDesc('is_insurance')
             ->orderBy('name');
 
@@ -93,7 +94,8 @@ class AddonController extends Controller
         $validated['vehicle_id'] = ! empty($validated['vehicle_id']) ? $validated['vehicle_id'] : null;
         $validated['applies_to_scope'] = $validated['applies_to_scope'] ?? 'all';
         $validated['is_insurance'] = $request->boolean('is_insurance');
-        $validated['is_mandatory'] = $request->boolean('is_mandatory');
+        $validated['is_delivery_fee'] = $request->boolean('is_delivery_fee');
+        $validated['is_mandatory'] = $validated['is_delivery_fee'] ? false : $request->boolean('is_mandatory');
         $validated['is_active'] = $request->boolean('is_active');
 
         return $validated;

@@ -44,6 +44,9 @@
                                     @if($addon->is_mandatory)
                                         <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-red-700 border border-red-200">Mandatory</span>
                                     @endif
+                                    @if($addon->is_delivery_fee)
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">Delivery Only</span>
+                                    @endif
                                     @if($addon->is_insurance)
                                         <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">Insurance</span>
                                     @endif

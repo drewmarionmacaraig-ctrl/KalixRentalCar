@@ -217,6 +217,8 @@
                                                     <span class="font-semibold text-gray-900">{{ $addon->name }}</span>
                                                     @if($addon->is_mandatory)
                                                         <span class="px-1.5 py-0.5 rounded bg-red-100 text-red-700 text-[10px] font-bold">Required</span>
+                                                    @elseif($addon->is_delivery_fee)
+                                                        <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">For Delivery</span>
                                                     @elseif($addon->is_insurance)
                                                         <span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 text-[10px] font-bold">Protection</span>
                                                     @endif

@@ -33,6 +33,7 @@ class BookingController extends Controller
         $addons = Addon::active()
             ->forVehicle($vehicle)
             ->orderByDesc('is_mandatory')
+            ->orderByDesc('is_delivery_fee')
             ->orderByDesc('is_insurance')
             ->orderBy('name')
             ->get();
@@ -109,6 +110,7 @@ class BookingController extends Controller
             'additional_driver_license' => ['nullable', 'string', 'max:60'],
             'pickup_datetime' => ['required', 'date', 'after_or_equal:today'],
             'return_datetime' => ['required', 'date', 'after:pickup_datetime'],
+            'fulfillment_type' => ['nullable', 'in:pickup,delivery'],
             'pickup_location' => ['required', 'string', 'max:160'],
             'return_location' => ['required', 'string', 'max:160'],
             'route_intended_use' => ['nullable', 'string', 'max:200'],
@@ -121,19 +123,28 @@ class BookingController extends Controller
         $pickup = Carbon::parse($validated['pickup_datetime']);
         $return = Carbon::parse($validated['return_datetime']);
 
-        $mandatoryAddonIds = Addon::active()
-            ->forVehicle($vehicle)
-            ->where('is_mandatory', true)
-            ->pluck('id');
+        $activeVehicleAddons = Addon::active()->forVehicle($vehicle)->get();
+        $mandatoryAddonIds = $activeVehicleAddons->where('is_mandatory', true)->pluck('id');
+        $deliveryFeeAddonIds = $activeVehicleAddons->where('is_delivery_fee', true)->pluck('id');
 
-        $requestedAddonIds = collect($validated['addons'] ?? [])
-            ->map(fn ($id) => (int) $id)
+        $rawAddonIds = collect($validated['addons'] ?? [])->map(fn ($id) => (int) $id);
+        $fulfillmentType = $validated['fulfillment_type'] ?? null;
+        $isDelivery = $fulfillmentType === 'delivery'
+            || ($fulfillmentType === null && $rawAddonIds->intersect($deliveryFeeAddonIds)->isNotEmpty());
+
+        if (! $isDelivery && $fulfillmentType === 'pickup') {
+            $validated['pickup_location'] = 'Foton Tagburos, Puerto Princesa';
+        }
+
+        $requestedAddonIds = $rawAddonIds
+            ->reject(fn ($id) => ! $isDelivery && $deliveryFeeAddonIds->contains($id))
             ->merge($mandatoryAddonIds)
+            ->when($isDelivery, fn ($c) => $c->merge($deliveryFeeAddonIds))
             ->unique()
             ->values();
 
         $selectedAddons = $requestedAddonIds->isNotEmpty()
-            ? Addon::whereIn('id', $requestedAddonIds)->active()->forVehicle($vehicle)->get()
+            ? $activeVehicleAddons->whereIn('id', $requestedAddonIds)->values()
             : collect();
 
         $settings = PaymentSetting::current();

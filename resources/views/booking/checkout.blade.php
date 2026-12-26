@@ -38,8 +38,10 @@
                         refreshOnInit: {{ old('pickup_datetime') || old('return_datetime') ? 'true' : 'false' }},
                     }),
                     dailyRate: {{ (float) $vehicle->daily_rate }},
+                    fulfillmentType: '{{ old('fulfillment_type', $addons->where('is_delivery_fee', true)->pluck('id')->intersect($selectedAddonIds)->isNotEmpty() ? 'delivery' : 'pickup') }}',
+                    deliveryAddress: @js(old('fulfillment_type') === 'delivery' ? old('pickup_location', '') : ''),
                     selectedAddons: @js(collect((array) old('addons', $selectedAddonIds))->merge($addons->where('is_mandatory', true)->pluck('id'))->map(fn($id) => (string) $id)->unique()->values()->all()),
-                    addons: @js($addons->map(fn($a) => ['id' => $a->id, 'name' => $a->name, 'type' => $a->pricing_type, 'price' => (float) $a->price, 'is_insurance' => (bool) $a->is_insurance, 'is_mandatory' => (bool) $a->is_mandatory])),
+                    addons: @js($addons->map(fn($a) => ['id' => $a->id, 'name' => $a->name, 'type' => $a->pricing_type, 'price' => (float) $a->price, 'is_insurance' => (bool) $a->is_insurance, 'is_mandatory' => (bool) $a->is_mandatory, 'is_delivery_fee' => (bool) $a->is_delivery_fee])),
                     paymentMethodDetails: @js($paymentMethods->keyBy('code')->map(fn($pm) => [
                         'name' => $pm->name,
                         'account_name' => $pm->account_name,
@@ -62,9 +64,15 @@
                     get baseAmount() {
                         return this.dailyRate * this.days;
                     },
+                    get activeAddons() {
+                        return this.addons.filter(a => {
+                            if (a.is_mandatory) return true;
+                            if (a.is_delivery_fee) return this.fulfillmentType === 'delivery';
+                            return this.selectedAddons.includes(String(a.id));
+                        });
+                    },
                     get addonsAmount() {
-                        return this.addons
-                            .filter(a => this.selectedAddons.includes(String(a.id)))
+                        return this.activeAddons
                             .reduce((sum, a) => sum + (a.type === 'per_day' ? a.price * this.days : a.price), 0);
                     },
                     get processingFee() {
@@ -189,12 +197,50 @@
                             <div class="sm:col-span-2">
                                 <x-live-availability-banner :availability="$availability" :vehicle="$vehicle" />
                             </div>
+
+                            @php $deliveryAddon = $addons->firstWhere('is_delivery_fee', true); @endphp
+                            <div class="sm:col-span-2 space-y-2">
+                                <label class="block text-xs font-semibold text-gray-700">Handover / Delivery Option *</label>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <label class="flex items-center justify-between p-3.5 rounded-xl border-2 cursor-pointer transition"
+                                           :class="fulfillmentType === 'pickup' ? 'border-red-600 bg-red-50/40' : 'border-gray-200'">
+                                        <span class="flex items-center gap-2.5">
+                                            <input type="radio" name="fulfillment_type" value="pickup" x-model="fulfillmentType" class="text-red-600 focus:ring-red-600">
+                                            <span>
+                                                <span class="block text-xs font-bold text-gray-950">Pick up at KLX Office</span>
+                                                <span class="block text-[11px] text-gray-500">Foton Tagburos, Puerto Princesa</span>
+                                            </span>
+                                        </span>
+                                        <span class="text-xs font-bold text-emerald-700">Free</span>
+                                    </label>
+
+                                    <label class="flex items-center justify-between p-3.5 rounded-xl border-2 cursor-pointer transition"
+                                           :class="fulfillmentType === 'delivery' ? 'border-red-600 bg-red-50/40' : 'border-gray-200'">
+                                        <span class="flex items-center gap-2.5">
+                                            <input type="radio" name="fulfillment_type" value="delivery" x-model="fulfillmentType" class="text-red-600 focus:ring-red-600">
+                                            <span>
+                                                <span class="block text-xs font-bold text-gray-950">Deliver Vehicle to Me</span>
+                                                <span class="block text-[11px] text-gray-500">Airport, Hotel, or Custom Address</span>
+                                            </span>
+                                        </span>
+                                        <span class="text-xs font-bold text-red-600">
+                                            {{ $deliveryAddon ? '+' . $deliveryAddon->formatted_price : 'Delivery' }}
+                                        </span>
+                                    </label>
+                                </div>
+                            </div>
+
                             <div>
-                                <label class="block text-xs font-semibold text-gray-700 mb-1">Pickup Location *</label>
-                                <input type="text" name="pickup_location" value="{{ old('pickup_location', 'Foton Tagburos, Puerto Princesa') }}" required class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-600 focus:ring-red-600">
+                                <label class="block text-xs font-semibold text-gray-700 mb-1" x-text="fulfillmentType === 'delivery' ? 'Delivery Location (Airport / Hotel / Address) *' : 'Pickup Location *'">Pickup Location *</label>
+                                <template x-if="fulfillmentType === 'pickup'">
+                                    <input type="text" name="pickup_location" value="Foton Tagburos, Puerto Princesa" readonly class="w-full rounded-lg border border-gray-200 bg-gray-50 text-gray-600 px-3 py-2 text-sm">
+                                </template>
+                                <template x-if="fulfillmentType === 'delivery'">
+                                    <input type="text" name="pickup_location" x-model="deliveryAddress" required placeholder="e.g. Puerto Princesa Airport / Hotel Name" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-600 focus:ring-red-600">
+                                </template>
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold text-gray-700 mb-1">Return / Delivery Location *</label>
+                                <label class="block text-xs font-semibold text-gray-700 mb-1">Return Location *</label>
                                 <input type="text" name="return_location" value="{{ old('return_location', 'Foton Tagburos, Puerto Princesa') }}" required class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-600 focus:ring-red-600">
                             </div>
                             <div class="sm:col-span-2">
@@ -210,38 +256,75 @@
                             <h2 class="text-base font-bold text-gray-950">Add-ons &amp; Required Fees</h2>
                             <div class="grid grid-cols-1 gap-3">
                                 @foreach($addons as $addon)
-                                    <div x-data="{ openDetails: {{ $addon->is_insurance ? 'true' : 'false' }} }"
-                                         class="rounded-xl border {{ $addon->is_mandatory ? 'border-red-200 bg-red-50/30' : ($addon->is_insurance ? 'border-blue-200 bg-blue-50/30' : 'border-gray-200 hover:border-gray-300') }} p-3.5">
-                                        <label class="flex items-start justify-between gap-3 {{ $addon->is_mandatory ? 'cursor-default' : 'cursor-pointer' }}">
-                                            <span class="flex items-start gap-2.5">
-                                                @if($addon->is_mandatory)
-                                                    <input type="hidden" name="addons[]" value="{{ $addon->id }}">
-                                                    <input type="checkbox" checked disabled class="mt-0.5 rounded border-red-300 text-red-600 opacity-80 cursor-not-allowed">
-                                                @else
-                                                    <input type="checkbox" name="addons[]" value="{{ $addon->id }}" x-model="selectedAddons" class="mt-0.5 rounded border-gray-300 text-red-600 focus:ring-red-600">
-                                                @endif
-                                                <span>
-                                                    <span class="inline-flex items-center gap-2 flex-wrap">
-                                                        <span class="text-sm font-semibold text-gray-900">{{ $addon->name }}</span>
-                                                        @if($addon->is_mandatory)
-                                                            <span class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-bold">Required</span>
-                                                        @elseif($addon->is_insurance)
-                                                            <span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-[10px] font-bold">Optional Protection</span>
-                                                        @endif
+                                    @if($addon->is_delivery_fee)
+                                        <div x-data="{ openDetails: false }"
+                                             :class="fulfillmentType === 'delivery' ? 'border-amber-300 bg-amber-50/40' : 'border-gray-200 hover:border-gray-300'"
+                                             class="rounded-xl border p-3.5 transition">
+                                            <label class="flex items-start justify-between gap-3 cursor-pointer">
+                                                <span class="flex items-start gap-2.5">
+                                                    <template x-if="fulfillmentType === 'delivery'">
+                                                        <span>
+                                                            <input type="hidden" name="addons[]" value="{{ $addon->id }}">
+                                                            <input type="checkbox" checked disabled class="mt-0.5 rounded border-amber-400 text-red-600 opacity-80 cursor-not-allowed">
+                                                        </span>
+                                                    </template>
+                                                    <template x-if="fulfillmentType !== 'delivery'">
+                                                        <input type="checkbox" @change="fulfillmentType = 'delivery'" class="mt-0.5 rounded border-gray-300 text-red-600 focus:ring-red-600">
+                                                    </template>
+                                                    <span>
+                                                        <span class="inline-flex items-center gap-2 flex-wrap">
+                                                            <span class="text-sm font-semibold text-gray-900">{{ $addon->name }}</span>
+                                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                                                                  :class="fulfillmentType === 'delivery' ? 'bg-amber-100 text-amber-800' : 'bg-gray-100 text-gray-600'"
+                                                                  x-text="fulfillmentType === 'delivery' ? 'Required for Delivery' : 'Applies on Delivery'"></span>
+                                                        </span>
                                                     </span>
                                                 </span>
-                                            </span>
-                                            <span class="text-xs font-bold text-red-600 shrink-0">{{ $addon->formatted_price }}</span>
-                                        </label>
-                                        @if($addon->description)
-                                            <div class="mt-2 pl-6">
-                                                <button type="button" @click="openDetails = !openDetails" class="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer">
-                                                    <span x-text="openDetails ? 'Hide details' : '{{ $addon->is_insurance ? 'What Does Our Premium Insurance Cover?' : 'View details' }}'"></span>
-                                                </button>
-                                                <div x-show="openDetails" class="mt-1.5 text-xs text-gray-600 leading-relaxed whitespace-pre-line bg-white rounded-lg p-3 border border-gray-200">{{ $addon->description }}</div>
-                                            </div>
-                                        @endif
-                                    </div>
+                                                <span class="text-xs font-bold text-red-600 shrink-0">{{ $addon->formatted_price }}</span>
+                                            </label>
+                                            @if($addon->description)
+                                                <div class="mt-2 pl-6">
+                                                    <button type="button" @click="openDetails = !openDetails" class="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer">
+                                                        <span x-text="openDetails ? 'Hide details' : 'View details'"></span>
+                                                    </button>
+                                                    <div x-show="openDetails" class="mt-1.5 text-xs text-gray-600 leading-relaxed whitespace-pre-line bg-white rounded-lg p-3 border border-gray-200">{{ $addon->description }}</div>
+                                                </div>
+                                            @endif
+                                        </div>
+                                    @else
+                                        <div x-data="{ openDetails: {{ $addon->is_insurance ? 'true' : 'false' }} }"
+                                             class="rounded-xl border {{ $addon->is_mandatory ? 'border-red-200 bg-red-50/30' : ($addon->is_insurance ? 'border-blue-200 bg-blue-50/30' : 'border-gray-200 hover:border-gray-300') }} p-3.5">
+                                            <label class="flex items-start justify-between gap-3 {{ $addon->is_mandatory ? 'cursor-default' : 'cursor-pointer' }}">
+                                                <span class="flex items-start gap-2.5">
+                                                    @if($addon->is_mandatory)
+                                                        <input type="hidden" name="addons[]" value="{{ $addon->id }}">
+                                                        <input type="checkbox" checked disabled class="mt-0.5 rounded border-red-300 text-red-600 opacity-80 cursor-not-allowed">
+                                                    @else
+                                                        <input type="checkbox" name="addons[]" value="{{ $addon->id }}" x-model="selectedAddons" class="mt-0.5 rounded border-gray-300 text-red-600 focus:ring-red-600">
+                                                    @endif
+                                                    <span>
+                                                        <span class="inline-flex items-center gap-2 flex-wrap">
+                                                            <span class="text-sm font-semibold text-gray-900">{{ $addon->name }}</span>
+                                                            @if($addon->is_mandatory)
+                                                                <span class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-bold">Required</span>
+                                                            @elseif($addon->is_insurance)
+                                                                <span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-[10px] font-bold">Optional Protection</span>
+                                                            @endif
+                                                        </span>
+                                                    </span>
+                                                </span>
+                                                <span class="text-xs font-bold text-red-600 shrink-0">{{ $addon->formatted_price }}</span>
+                                            </label>
+                                            @if($addon->description)
+                                                <div class="mt-2 pl-6">
+                                                    <button type="button" @click="openDetails = !openDetails" class="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer">
+                                                        <span x-text="openDetails ? 'Hide details' : '{{ $addon->is_insurance ? 'What Does Our Premium Insurance Cover?' : 'View details' }}'"></span>
+                                                    </button>
+                                                    <div x-show="openDetails" class="mt-1.5 text-xs text-gray-600 leading-relaxed whitespace-pre-line bg-white rounded-lg p-3 border border-gray-200">{{ $addon->description }}</div>
+                                                </div>
+                                            @endif
+                                        </div>
+                                    @endif
                                 @endforeach
                             </div>
                         </div>
@@ -391,7 +474,7 @@
                                 <span>Add-ons</span>
                                 <span class="font-semibold text-gray-900">₱<span x-text="addonsAmount.toLocaleString()"></span></span>
                             </div>
-                            <template x-for="addon in addons.filter(a => selectedAddons.includes(String(a.id)))" :key="addon.id">
+                            <template x-for="addon in activeAddons" :key="addon.id">
                                 <div class="flex justify-between text-xs text-gray-600">
                                     <span x-text="addon.name + (addon.type === 'per_day' ? ' (' + days + 'd)' : '')"></span>
                                     <span class="font-semibold text-gray-900">₱<span x-text="(addon.type === 'per_day' ? addon.price * days : addon.price).toLocaleString()"></span></span>

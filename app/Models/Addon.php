@@ -19,6 +19,7 @@ class Addon extends Model
         'price',
         'is_insurance',
         'is_mandatory',
+        'is_delivery_fee',
         'is_active',
     ];
 
@@ -26,6 +27,7 @@ class Addon extends Model
         'price' => 'decimal:2',
         'is_insurance' => 'boolean',
         'is_mandatory' => 'boolean',
+        'is_delivery_fee' => 'boolean',
         'is_active' => 'boolean',
     ];
 
