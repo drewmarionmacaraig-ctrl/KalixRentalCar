@@ -1017,7 +1017,9 @@ class KalixRentalFlowTest extends TestCase
         $this->post(route('booking.payment.submit', $bookingA), [
             'reference_number' => 'GCASH-778899',
             'proof_image' => UploadedFile::fake()->image('proof-a.jpg'),
-        ])->assertRedirect(route('booking.confirmation', $bookingA));
+        ])
+            ->assertRedirect(route('booking.confirmation', $bookingA))
+            ->assertSessionHas('auto_download_contract', true);
 
         $this->get(route('booking.confirmation', $bookingA))
             ->assertOk()

@@ -79,15 +79,36 @@
                         </a>
                     @endif
 
-                    <div class="bg-red-50 border border-red-200 rounded-xl p-4 flex items-center justify-between">
+                    <div class="bg-red-50 border border-red-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <div class="text-xs font-semibold text-red-700 uppercase">Booking Reference Code</div>
                             <div class="text-xl font-black text-red-700 tracking-wide">{{ $booking->booking_code }}</div>
+                            @if(session('auto_download_contract'))
+                                <div class="text-[11px] font-medium text-emerald-700 mt-1">
+                                    &#10003; Downloading your signed Rental Agreement PDF automatically...
+                                </div>
+                            @endif
                         </div>
-                        <a href="{{ route('booking.contract.pdf', $booking) }}" class="px-4 py-2.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition">
+                        <a id="kalix-contract-download-btn"
+                           href="{{ route('booking.contract.pdf', $booking) }}"
+                           download="KLX-Contract-{{ $booking->booking_code }}.pdf"
+                           class="px-4 py-2.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition">
                             Download Contract PDF
                         </a>
                     </div>
+
+                    @if(session('auto_download_contract'))
+                        <script>
+                            window.addEventListener('DOMContentLoaded', function () {
+                                setTimeout(function () {
+                                    var link = document.getElementById('kalix-contract-download-btn');
+                                    if (link) {
+                                        link.click();
+                                    }
+                                }, 400);
+                            });
+                        </script>
+                    @endif
 
                     @if($latestPayment)
                         <div class="rounded-xl border border-gray-200 bg-[#F8F9FA] p-4 text-xs text-gray-700 space-y-1.5">

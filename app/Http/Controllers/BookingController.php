@@ -385,7 +385,9 @@ class BookingController extends Controller
 
         $telegram->notifyPaymentSubmitted($booking->fresh(), $result);
 
-        return redirect()->route('booking.confirmation', $booking);
+        return redirect()
+            ->route('booking.confirmation', $booking)
+            ->with('auto_download_contract', true);
     }
 
     public function confirmation(Booking $booking): View
