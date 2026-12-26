@@ -1109,4 +1109,61 @@ class KalixRentalFlowTest extends TestCase
             'methods' => $methodsPayload,
         ])->assertSessionHasErrors('methods');
     }
+
+    public function test_admin_maintenance_break_switch_turns_public_site_off_and_back_on(): void
+    {
+        $this->seed();
+        $admin = User::firstOrFail();
+
+        // Guest cannot toggle maintenance break
+        $this->put(route('admin.site-settings.maintenance'), [
+            'maintenance_mode' => '1',
+        ])->assertRedirect(route('admin.login'));
+
+        // Public site is live initially
+        $this->get(route('home'))->assertOk();
+
+        // Admin turns ON Maintenance Break with custom message & ETA
+        $this->actingAs($admin)->put(route('admin.site-settings.maintenance'), [
+            'maintenance_mode' => '1',
+            'maintenance_title' => 'Fleet Upgrade Break',
+            'maintenance_message' => 'Updating 2026 fleet inventory. Call 0907-883-8861.',
+            'maintenance_eta' => 'Back at 5:00 PM',
+        ])->assertSessionHas('success');
+
+        // Admin portal & robots.txt remain accessible
+        $this->actingAs($admin)->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('Maintenance ON');
+        $this->get(route('robots.txt'))->assertOk();
+
+        // Logged-in Admin can preview live public site via ?preview=1
+        $this->actingAs($admin)->get('/?preview=1')
+            ->assertOk()
+            ->assertSee('Admin Preview Mode');
+
+        // Public visitors receive 503 Maintenance Break page across public routes
+        $this->post(route('admin.logout'));
+
+        $this->get(route('home'))
+            ->assertStatus(503)
+            ->assertHeader('Retry-After', '3600')
+            ->assertSee('Fleet Upgrade Break')
+            ->assertSee('Back at 5:00 PM')
+            ->assertSee('0907-883-8861');
+
+        $this->get(route('catalog.index'))->assertStatus(503);
+        $this->get(route('inquiry.create'))->assertStatus(503);
+
+        // Admin login remains accessible while site is offline
+        $this->get(route('admin.login'))->assertOk();
+
+        // Admin turns OFF Maintenance Break -> site returns 200 OK immediately
+        $this->actingAs($admin)->put(route('admin.site-settings.maintenance'), [
+            'maintenance_mode' => '0',
+        ])->assertSessionHas('success');
+
+        $this->post(route('admin.logout'));
+        $this->get(route('home'))->assertOk();
+    }
 }

@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\InquiryController as AdminInquiryController;
 use App\Http\Controllers\Admin\PaymentSettingController as AdminPaymentSettingController;
 use App\Http\Controllers\Admin\ReportController as AdminReportController;
+use App\Http\Controllers\Admin\SiteSettingController as AdminSiteSettingController;
 use App\Http\Controllers\Admin\TelegramSettingController as AdminTelegramSettingController;
 use App\Http\Controllers\Admin\VehicleController as AdminVehicleController;
 use App\Http\Controllers\BookingController;
@@ -93,5 +94,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         Route::get('account', [AdminAccountController::class, 'edit'])->name('account.edit');
         Route::put('account/password', [AdminAccountController::class, 'updatePassword'])->name('account.password.update');
+
+        Route::put('site-settings/maintenance', [AdminSiteSettingController::class, 'update'])->name('site-settings.maintenance');
     });
 });

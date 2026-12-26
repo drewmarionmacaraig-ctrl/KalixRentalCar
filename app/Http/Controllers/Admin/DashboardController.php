@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\Inquiry;
+use App\Models\SiteSetting;
 use App\Models\Vehicle;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -43,6 +44,7 @@ class DashboardController extends Controller
             'newInquiriesCount' => $newInquiriesCount,
             'totalRevenue' => $totalRevenue,
             'recentBookings' => $recentBookings,
+            'siteSettings' => SiteSetting::current(),
             'usesDefaultPassword' => Auth::user() && Hash::check('password', Auth::user()->password),
         ]);
     }

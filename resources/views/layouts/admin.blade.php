@@ -69,6 +69,12 @@
                 <h1 class="text-lg sm:text-xl font-black text-gray-950 truncate">@yield('header', 'Dashboard')</h1>
             </div>
             <div class="flex items-center gap-3">
+                @if(\App\Models\SiteSetting::current()->maintenance_mode)
+                    <a href="{{ route('admin.dashboard') }}" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-100 hover:bg-red-200 text-red-700 text-xs font-bold transition">
+                        <span class="w-2 h-2 rounded-full bg-red-600 animate-pulse"></span>
+                        Maintenance Break ON
+                    </a>
+                @endif
                 @yield('actions')
                 <span class="hidden sm:inline text-xs font-medium text-gray-500 pl-3 border-l border-gray-200">
                     {{ auth()->user()->name ?? 'Admin' }}

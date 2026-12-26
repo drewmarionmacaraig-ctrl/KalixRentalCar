@@ -21,6 +21,97 @@
         </div>
     @endif
 
+    {{-- Website Maintenance Break Switch Card --}}
+    @php $isMaintenance = (bool) ($siteSettings->maintenance_mode ?? false); @endphp
+    <div x-data="{ showCustomize: false }"
+         class="mb-6 rounded-2xl border {{ $isMaintenance ? 'border-red-300 bg-red-50/70' : 'border-gray-200 bg-white' }} p-5 shadow-xs space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-start gap-3.5">
+                <span class="mt-1 w-3 h-3 rounded-full shrink-0 {{ $isMaintenance ? 'bg-red-600 animate-pulse' : 'bg-emerald-500' }}"></span>
+                <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2 class="text-sm font-black text-gray-950">Website Maintenance Break</h2>
+                        @if($isMaintenance)
+                            <span class="px-2.5 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-bold uppercase tracking-wider">
+                                Offline &bull; Maintenance ON
+                            </span>
+                        @else
+                            <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase tracking-wider">
+                                Online &bull; Website Live
+                            </span>
+                        @endif
+                    </div>
+                    <p class="text-xs text-gray-600 mt-0.5">
+                        @if($isMaintenance)
+                            Public visitors currently see the Maintenance Break screen. Your Admin Portal remains accessible.
+                        @else
+                            Your website is live and accepting online reservations. Flip the switch anytime to temporarily pause public access.
+                        @endif
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                <button type="button"
+                        @click="showCustomize = !showCustomize"
+                        class="px-3 py-2 rounded-xl border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 text-xs font-semibold cursor-pointer transition">
+                    <span x-text="showCustomize ? 'Hide Message Settings' : 'Edit Message'">Edit Message</span>
+                </button>
+
+                @if($isMaintenance)
+                    <a href="{{ url('/?preview=0') }}" target="_blank" class="px-3 py-2 rounded-xl border border-red-200 bg-white hover:bg-red-50 text-red-700 text-xs font-semibold transition">
+                        View Maintenance Page
+                    </a>
+                @endif
+
+                <form action="{{ route('admin.site-settings.maintenance') }}" method="POST">
+                    @csrf
+                    @method('PUT')
+                    <input type="hidden" name="maintenance_mode" value="{{ $isMaintenance ? '0' : '1' }}">
+                    <input type="hidden" name="maintenance_title" value="{{ $siteSettings->maintenance_title }}">
+                    <input type="hidden" name="maintenance_message" value="{{ $siteSettings->maintenance_message }}">
+                    <input type="hidden" name="maintenance_eta" value="{{ $siteSettings->maintenance_eta }}">
+                    <button type="submit"
+                            class="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl text-xs font-bold shadow-xs cursor-pointer transition {{ $isMaintenance ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-gray-950 hover:bg-red-600 text-white' }}">
+                        <span class="relative inline-flex h-4 w-7 items-center rounded-full transition {{ $isMaintenance ? 'bg-white/30' : 'bg-white/25' }}">
+                            <span class="inline-block h-3 w-3 transform rounded-full bg-white transition {{ $isMaintenance ? 'translate-x-3.5' : 'translate-x-0.5' }}"></span>
+                        </span>
+                        <span>{{ $isMaintenance ? 'Turn OFF (Go Live)' : 'Turn ON Maintenance Break' }}</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        {{-- Customizable Maintenance Notice --}}
+        <form x-show="showCustomize"
+              x-cloak
+              action="{{ route('admin.site-settings.maintenance') }}"
+              method="POST"
+              class="pt-4 border-t border-gray-200/80 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            @csrf
+            @method('PUT')
+            <input type="hidden" name="maintenance_mode" value="{{ $isMaintenance ? '1' : '0' }}">
+
+            <div>
+                <label class="block font-semibold text-gray-700 mb-1">Headline</label>
+                <input type="text" name="maintenance_title" value="{{ old('maintenance_title', $siteSettings->maintenance_title) }}" class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs focus:border-red-600 focus:ring-red-600">
+            </div>
+            <div>
+                <label class="block font-semibold text-gray-700 mb-1">Expected Return Note (Optional)</label>
+                <input type="text" name="maintenance_eta" value="{{ old('maintenance_eta', $siteSettings->maintenance_eta) }}" placeholder="e.g. Back online today at 5:00 PM" class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs focus:border-red-600 focus:ring-red-600">
+            </div>
+            <div class="sm:col-span-2">
+                <label class="block font-semibold text-gray-700 mb-1">Public Message</label>
+                <textarea name="maintenance_message" rows="2" class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs focus:border-red-600 focus:ring-red-600">{{ old('maintenance_message', $siteSettings->maintenance_message) }}</textarea>
+            </div>
+            <div class="sm:col-span-2 flex justify-end">
+                <button type="submit" class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold cursor-pointer">
+                    Save Maintenance Message
+                </button>
+            </div>
+        </form>
+    </div>
+
     {{-- KPI Cards --}}
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
         <div class="bg-white rounded-2xl border border-gray-200 p-5">

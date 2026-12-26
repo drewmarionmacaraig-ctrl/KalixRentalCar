@@ -50,6 +50,15 @@
     @stack('structured_data')
 </head>
 <body class="min-h-screen flex flex-col bg-white text-gray-900">
+    @auth
+        @if(\App\Models\SiteSetting::current()->maintenance_mode)
+            <div class="bg-red-600 text-white text-xs px-4 py-2 flex flex-wrap items-center justify-center gap-3 text-center">
+                <span><strong>Admin Preview Mode:</strong> Maintenance Break is ON — public visitors see the Maintenance screen.</span>
+                <a href="{{ url('/?preview=0') }}" class="underline font-bold">View Maintenance Screen</a>
+                <a href="{{ route('admin.dashboard') }}" class="px-2.5 py-0.5 rounded bg-black/80 text-white font-bold">Admin Dashboard &rarr;</a>
+            </div>
+        @endif
+    @endauth
     {{-- Top Info Bar --}}
     <div class="bg-[#0A0A0A] text-gray-300 text-xs border-b border-white/10">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-9 flex items-center justify-between">
