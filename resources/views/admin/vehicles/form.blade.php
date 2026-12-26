@@ -158,7 +158,7 @@
                             </svg>
                             <span x-text="primaryPreview ? 'Change Primary Photo' : 'Upload Primary Photo'"></span>
                         </span>
-                        <span class="text-[11px] text-gray-500 truncate max-w-full" x-text="primaryName || 'JPG, PNG, WEBP up to 5MB'"></span>
+                        <span class="text-[11px] text-gray-500 truncate max-w-full" x-text="primaryName || 'JPG, PNG, WEBP up to 20MB'"></span>
                         <input type="file" name="primary_image" accept="image/*" @change="handlePrimary($event)" class="sr-only">
                     </label>
                 </div>

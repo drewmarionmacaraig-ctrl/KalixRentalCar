@@ -18,6 +18,13 @@
                     <form action="{{ route('booking.payment.submit', $booking) }}" method="POST" enctype="multipart/form-data" class="bg-white rounded-2xl border border-gray-200 p-6 sm:p-8 space-y-6">
                         @csrf
 
+                        @if($rejectedPayment = $booking->payments->where('status', 'rejected')->first())
+                            <div class="rounded-xl bg-amber-50 border border-amber-300 p-4 text-xs sm:text-sm text-amber-900 space-y-1">
+                                <div class="font-bold">Your previous payment proof was rejected:</div>
+                                <div>{{ $rejectedPayment->rejection_reason ?: 'Please upload a clearer screenshot and verify the reference number.' }}</div>
+                            </div>
+                        @endif
+
                         @if($errors->any())
                             <div class="rounded-xl bg-red-50 border border-red-200 p-4 text-sm text-red-700">
                                 <ul class="list-disc pl-5 space-y-1">
@@ -52,15 +59,70 @@
                             </div>
 
                             {{-- QR Code Image Holder --}}
-                            <div class="w-36 h-36 rounded-xl border border-gray-200 bg-white p-2 flex flex-col items-center justify-center shrink-0">
+                            <div x-data="{ showQrModal: false }" class="flex flex-col items-center shrink-0">
                                 @if($method?->qr_url)
-                                    <img src="{{ $method->qr_url }}" alt="{{ $method->name }} QR Code" class="w-full h-full object-contain rounded-lg">
+                                    <button type="button"
+                                            @click="showQrModal = true"
+                                            title="Click to enlarge QR code"
+                                            class="group relative w-36 h-36 rounded-xl border border-gray-200 hover:border-red-500 bg-white p-2 flex items-center justify-center cursor-pointer transition shadow-sm">
+                                        <img src="{{ $method->qr_url }}" alt="{{ $method->name }} QR Code" class="w-full h-full object-contain rounded-lg">
+                                        <span class="absolute inset-x-2 bottom-2 rounded-md bg-black/75 text-white text-[10px] font-semibold py-0.5 px-1.5 group-hover:bg-red-600 transition">
+                                            Tap to enlarge
+                                        </span>
+                                    </button>
+
+                                    {{-- Fullscreen QR Lightbox Modal --}}
+                                    <div x-show="showQrModal"
+                                         x-cloak
+                                         @keydown.escape.window="showQrModal = false"
+                                         @click.self="showQrModal = false"
+                                         style="background-color: rgba(0, 0, 0, 0.78);"
+                                         class="fixed inset-0 z-50 flex items-center justify-center p-4">
+                                        <div class="relative bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+                                            <div class="flex items-center justify-between border-b border-gray-100 pb-3">
+                                                <div>
+                                                    <div class="text-xs font-bold uppercase tracking-wider text-red-600">{{ $method->name }}</div>
+                                                    @if($method->account_name)
+                                                        <div class="text-sm font-bold text-gray-950">{{ $method->account_name }}</div>
+                                                    @endif
+                                                    @if($method->account_number)
+                                                        <div class="text-xs font-semibold text-gray-600">{{ $method->account_number }}</div>
+                                                    @endif
+                                                </div>
+                                                <button type="button"
+                                                        @click="showQrModal = false"
+                                                        class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 flex items-center justify-center font-bold cursor-pointer">
+                                                    &times;
+                                                </button>
+                                            </div>
+
+                                            <div class="bg-[#F8F9FA] rounded-xl p-3 flex items-center justify-center">
+                                                <img src="{{ $method->qr_url }}" alt="{{ $method->name }} QR Code" style="max-height: 70vh;" class="w-auto object-contain rounded-lg">
+                                            </div>
+
+                                            <div class="flex items-center justify-between gap-3 pt-1">
+                                                <div class="text-xs text-gray-600">
+                                                    Amount: <strong class="text-red-600 text-sm">₱{{ number_format($booking->amount_due_now, 2) }}</strong>
+                                                </div>
+                                                <div class="flex items-center gap-2">
+                                                    <a href="{{ $method->qr_url }}" download class="px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition">
+                                                        Download QR
+                                                    </a>
+                                                    <button type="button" @click="showQrModal = false" class="px-3.5 py-2 rounded-lg border border-gray-300 text-gray-700 text-xs font-semibold cursor-pointer">
+                                                        Close
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
                                 @else
-                                    <svg class="w-10 h-10 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5zM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5zM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0113.5 9.375v-4.5z"/>
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13.5 14.625h2.25v2.25H13.5v-2.25zm4.5 0h2.25v2.25H18v-2.25zm-4.5 4.5h2.25v2.25H13.5v-2.25zm4.5-2.25h2.25v4.5H18v-4.5z"/>
-                                    </svg>
-                                    <span class="text-[10px] font-semibold text-gray-400 text-center mt-1.5">QR Code</span>
+                                    <div class="w-36 h-36 rounded-xl border border-gray-200 bg-white p-2 flex flex-col items-center justify-center">
+                                        <svg class="w-10 h-10 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5zM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5zM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0113.5 9.375v-4.5z"/>
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13.5 14.625h2.25v2.25H13.5v-2.25zm4.5 0h2.25v2.25H18v-2.25zm-4.5 4.5h2.25v2.25H13.5v-2.25zm4.5-2.25h2.25v4.5H18v-4.5z"/>
+                                        </svg>
+                                        <span class="text-[10px] font-semibold text-gray-400 text-center mt-1.5">QR Code</span>
+                                    </div>
                                 @endif
                             </div>
                         </div>

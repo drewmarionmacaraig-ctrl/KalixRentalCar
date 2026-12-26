@@ -141,8 +141,8 @@ class VehicleController extends Controller
             'units_count' => ['required', 'integer', 'min:1', 'max:100'],
             'status' => ['required', 'in:available,rented,maintenance'],
             'description' => ['nullable', 'string', 'max:2000'],
-            'primary_image' => ['nullable', 'image', 'max:5120'],
-            'gallery_images.*' => ['nullable', 'image', 'max:5120'],
+            'primary_image' => ['nullable', 'image', 'max:20480'],
+            'gallery_images.*' => ['nullable', 'image', 'max:20480'],
         ]);
     }
 

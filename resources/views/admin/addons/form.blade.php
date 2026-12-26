@@ -18,18 +18,28 @@
         @csrf
         @if($addon->exists) @method('PUT') @endif
 
-        <div>
-            <label class="block text-xs font-semibold text-gray-700 mb-1">Applies to Vehicle</label>
-            <select name="vehicle_id" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-600 focus:ring-red-600">
-                <option value="">All Vehicles (Global add-on)</option>
-                @foreach($vehicles as $v)
-                    <option value="{{ $v->id }}" @selected(old('vehicle_id', $addon->vehicle_id) == $v->id)>
-                        {{ $v->name }}@if($v->plate_number) ({{ $v->plate_number }})@endif — ₱{{ number_format((float) $v->daily_rate, 0) }}/day
-                    </option>
-                @endforeach
-            </select>
-            <p class="text-[11px] text-gray-400 mt-1">Leave as "All Vehicles" for standard extras, or pick a specific unit for vehicle-specific rates (e.g. Premium Insurance).</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+                <label class="block text-xs font-semibold text-gray-700 mb-1">Applies to Vehicle</label>
+                <select name="vehicle_id" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-600 focus:ring-red-600">
+                    <option value="">All Vehicles (Use Vehicle Type Scope)</option>
+                    @foreach($vehicles as $v)
+                        <option value="{{ $v->id }}" @selected(old('vehicle_id', $addon->vehicle_id) == $v->id)>
+                            {{ $v->name }}@if($v->plate_number) ({{ $v->plate_number }})@endif — ₱{{ number_format((float) $v->daily_rate, 0) }}/day
+                        </option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-gray-700 mb-1">Vehicle Type Scope</label>
+                <select name="applies_to_scope" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-600 focus:ring-red-600">
+                    <option value="all" @selected(old('applies_to_scope', $addon->applies_to_scope ?? 'all') === 'all')>All Vehicles (4-Wheels &amp; Motorcycles)</option>
+                    <option value="four_wheels" @selected(old('applies_to_scope', $addon->applies_to_scope) === 'four_wheels')>4-Wheels Only (Cars, SUVs, Vans, Pick-ups)</option>
+                    <option value="motorcycle" @selected(old('applies_to_scope', $addon->applies_to_scope) === 'motorcycle')>Motorcycles Only</option>
+                </select>
+            </div>
         </div>
+        <p class="text-[11px] text-gray-400 -mt-2">Pick "4-Wheels Only" for car-only fees like Carwash, or pick a specific unit for vehicle-specific rates.</p>
 
         <div>
             <div class="flex items-center justify-between mb-1">
@@ -68,6 +78,14 @@
                 <span>
                     <strong class="text-gray-900">Mark as Premium Insurance</strong>
                     <span class="block text-gray-500">Applies up to ₱200,000 accident coverage &amp; 20% daily accident downtime clause on the Rental Agreement &amp; PDF.</span>
+                </span>
+            </label>
+
+            <label class="flex items-start gap-2.5 text-xs text-gray-700 cursor-pointer">
+                <input type="checkbox" name="is_mandatory" value="1" @checked(old('is_mandatory', $addon->is_mandatory)) class="mt-0.5 rounded border-gray-300 text-red-600 focus:ring-red-600">
+                <span>
+                    <strong class="text-gray-900">Mandatory (Required at checkout)</strong>
+                    <span class="block text-gray-500">Automatically included and locked on checkout for matching vehicles (e.g. Carwash Fee for 4-wheels, Delivery Fee).</span>
                 </span>
             </label>
 

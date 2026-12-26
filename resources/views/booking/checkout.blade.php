@@ -38,8 +38,15 @@
                         refreshOnInit: {{ old('pickup_datetime') || old('return_datetime') ? 'true' : 'false' }},
                     }),
                     dailyRate: {{ (float) $vehicle->daily_rate }},
-                    selectedAddons: @js(array_map('strval', (array) old('addons', $selectedAddonIds))),
-                    addons: @js($addons->map(fn($a) => ['id' => $a->id, 'name' => $a->name, 'type' => $a->pricing_type, 'price' => (float) $a->price, 'is_insurance' => (bool) $a->is_insurance])),
+                    selectedAddons: @js(collect((array) old('addons', $selectedAddonIds))->merge($addons->where('is_mandatory', true)->pluck('id'))->map(fn($id) => (string) $id)->unique()->values()->all()),
+                    addons: @js($addons->map(fn($a) => ['id' => $a->id, 'name' => $a->name, 'type' => $a->pricing_type, 'price' => (float) $a->price, 'is_insurance' => (bool) $a->is_insurance, 'is_mandatory' => (bool) $a->is_mandatory])),
+                    paymentMethodDetails: @js($paymentMethods->keyBy('code')->map(fn($pm) => [
+                        'name' => $pm->name,
+                        'account_name' => $pm->account_name,
+                        'account_number' => $pm->account_number,
+                        'instructions' => $pm->instructions,
+                        'qr_url' => $pm->qr_url,
+                    ])),
                     paymentOption: '{{ old('payment_option', 'down_payment') }}',
                     paymentMethod: '{{ old('payment_method', $paymentMethods->first()?->code ?? 'credit_card') }}',
                     dpType: '{{ $settings->down_payment_type }}',
@@ -200,18 +207,25 @@
                     {{-- Add-ons --}}
                     @if($addons->isNotEmpty())
                         <div class="bg-white rounded-2xl border border-gray-200 p-6 space-y-4">
-                            <h2 class="text-base font-bold text-gray-950">Add-ons</h2>
+                            <h2 class="text-base font-bold text-gray-950">Add-ons &amp; Required Fees</h2>
                             <div class="grid grid-cols-1 gap-3">
                                 @foreach($addons as $addon)
                                     <div x-data="{ openDetails: {{ $addon->is_insurance ? 'true' : 'false' }} }"
-                                         class="rounded-xl border {{ $addon->is_insurance ? 'border-blue-200 bg-blue-50/30' : 'border-gray-200 hover:border-gray-300' }} p-3.5">
-                                        <label class="flex items-start justify-between gap-3 cursor-pointer">
+                                         class="rounded-xl border {{ $addon->is_mandatory ? 'border-red-200 bg-red-50/30' : ($addon->is_insurance ? 'border-blue-200 bg-blue-50/30' : 'border-gray-200 hover:border-gray-300') }} p-3.5">
+                                        <label class="flex items-start justify-between gap-3 {{ $addon->is_mandatory ? 'cursor-default' : 'cursor-pointer' }}">
                                             <span class="flex items-start gap-2.5">
-                                                <input type="checkbox" name="addons[]" value="{{ $addon->id }}" x-model="selectedAddons" class="mt-0.5 rounded border-gray-300 text-red-600 focus:ring-red-600">
+                                                @if($addon->is_mandatory)
+                                                    <input type="hidden" name="addons[]" value="{{ $addon->id }}">
+                                                    <input type="checkbox" checked disabled class="mt-0.5 rounded border-red-300 text-red-600 opacity-80 cursor-not-allowed">
+                                                @else
+                                                    <input type="checkbox" name="addons[]" value="{{ $addon->id }}" x-model="selectedAddons" class="mt-0.5 rounded border-gray-300 text-red-600 focus:ring-red-600">
+                                                @endif
                                                 <span>
                                                     <span class="inline-flex items-center gap-2 flex-wrap">
                                                         <span class="text-sm font-semibold text-gray-900">{{ $addon->name }}</span>
-                                                        @if($addon->is_insurance)
+                                                        @if($addon->is_mandatory)
+                                                            <span class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-bold">Required</span>
+                                                        @elseif($addon->is_insurance)
                                                             <span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-[10px] font-bold">Optional Protection</span>
                                                         @endif
                                                     </span>
@@ -280,6 +294,64 @@
                                     </label>
                                 @endif
                             </div>
+
+                            {{-- Selected Payment Method Details Preview --}}
+                            <template x-if="paymentMethod === 'credit_card'">
+                                <div class="mt-3 rounded-xl border border-gray-200 bg-[#F8F9FA] p-4 text-xs text-gray-700 space-y-1">
+                                    <div class="font-bold text-gray-950">Credit Card Payment</div>
+                                    <div>Includes a <strong>{{ number_format((float) $settings->credit_card_fee_percentage, 0) }}%</strong> processing fee. You will upload your POS receipt or confirmation screenshot on the Payment step.</div>
+                                </div>
+                            </template>
+                            <template x-if="paymentMethod !== 'credit_card' && paymentMethodDetails[paymentMethod]">
+                                <div x-data="{ showCheckoutQr: false }" class="mt-3 rounded-xl border border-gray-200 bg-[#F8F9FA] p-4 flex items-center justify-between gap-4">
+                                    <div class="text-xs text-gray-700 space-y-1">
+                                        <div class="text-[11px] font-bold uppercase tracking-wider text-red-600" x-text="paymentMethodDetails[paymentMethod].name"></div>
+                                        <div x-show="paymentMethodDetails[paymentMethod].account_name">
+                                            Account Name: <strong class="text-gray-950" x-text="paymentMethodDetails[paymentMethod].account_name"></strong>
+                                        </div>
+                                        <div x-show="paymentMethodDetails[paymentMethod].account_number">
+                                            Account Number: <strong class="text-gray-950 text-sm" x-text="paymentMethodDetails[paymentMethod].account_number"></strong>
+                                        </div>
+                                        <div class="text-gray-500" x-show="paymentMethodDetails[paymentMethod].instructions" x-text="paymentMethodDetails[paymentMethod].instructions"></div>
+                                    </div>
+                                    <template x-if="paymentMethodDetails[paymentMethod].qr_url">
+                                        <div class="shrink-0">
+                                            <button type="button"
+                                                    @click="showCheckoutQr = true"
+                                                    title="Click to enlarge QR code"
+                                                    class="group relative w-20 h-20 rounded-xl border border-gray-200 hover:border-red-500 bg-white p-1.5 flex items-center justify-center cursor-pointer transition">
+                                                <img :src="paymentMethodDetails[paymentMethod].qr_url" :alt="paymentMethodDetails[paymentMethod].name + ' QR'" class="w-full h-full object-contain rounded">
+                                                <span class="absolute inset-x-1 bottom-1 rounded bg-black/75 text-white text-[9px] font-semibold py-0.5 group-hover:bg-red-600 transition">Enlarge</span>
+                                            </button>
+
+                                            <div x-show="showCheckoutQr"
+                                                 x-cloak
+                                                 @keydown.escape.window="showCheckoutQr = false"
+                                                 @click.self="showCheckoutQr = false"
+                                                 style="background-color: rgba(0, 0, 0, 0.78);"
+                                                 class="fixed inset-0 z-50 flex items-center justify-center p-4">
+                                                <div class="relative bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+                                                    <div class="flex items-center justify-between border-b border-gray-100 pb-3">
+                                                        <div>
+                                                            <div class="text-xs font-bold uppercase tracking-wider text-red-600" x-text="paymentMethodDetails[paymentMethod].name"></div>
+                                                            <div class="text-sm font-bold text-gray-950" x-show="paymentMethodDetails[paymentMethod].account_name" x-text="paymentMethodDetails[paymentMethod].account_name"></div>
+                                                            <div class="text-xs font-semibold text-gray-600" x-show="paymentMethodDetails[paymentMethod].account_number" x-text="paymentMethodDetails[paymentMethod].account_number"></div>
+                                                        </div>
+                                                        <button type="button" @click="showCheckoutQr = false" class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 flex items-center justify-center font-bold cursor-pointer">&times;</button>
+                                                    </div>
+                                                    <div class="bg-[#F8F9FA] rounded-xl p-3 flex items-center justify-center">
+                                                        <img :src="paymentMethodDetails[paymentMethod].qr_url" :alt="paymentMethodDetails[paymentMethod].name + ' QR'" style="max-height: 70vh;" class="w-auto object-contain rounded-lg">
+                                                    </div>
+                                                    <div class="flex justify-end gap-2">
+                                                        <a :href="paymentMethodDetails[paymentMethod].qr_url" download class="px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition">Download QR</a>
+                                                        <button type="button" @click="showCheckoutQr = false" class="px-3.5 py-2 rounded-lg border border-gray-300 text-gray-700 text-xs font-semibold cursor-pointer">Close</button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </template>
                         </div>
                     </div>
 

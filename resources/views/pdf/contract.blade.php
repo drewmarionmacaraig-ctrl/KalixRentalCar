@@ -203,6 +203,12 @@
                 <div class="field-value">PHP {{ number_format((float) $booking->total_amount, 2) }}@if($booking->hasPremiumInsurance()) (incl. Premium Insurance)@endif</div>
             </td>
         </tr>
+        <tr>
+            <td colspan="2">
+                <div class="field-label">Payment Option &amp; Selected Method</div>
+                <div class="field-value">{{ $booking->payment_option === 'full' ? 'Full Payment' : 'Down Payment' }} via {{ $booking->payment_method_label }}@if($booking->payment_method_account_summary) ({{ $booking->payment_method_account_summary }})@endif</div>
+            </td>
+        </tr>
         @if($booking->addons->isNotEmpty())
         <tr>
             <td colspan="2">

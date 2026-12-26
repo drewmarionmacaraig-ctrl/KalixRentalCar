@@ -156,8 +156,8 @@
                                 dateError: @js($availability['error'] ?? ''),
                             }),
                             dailyRate: {{ (float) $vehicle->daily_rate }},
-                            selectedAddons: [],
-                            addons: @js($addons->map(fn($a) => ['id' => $a->id, 'name' => $a->name, 'type' => $a->pricing_type, 'price' => (float) $a->price])),
+                            selectedAddons: @js($addons->where('is_mandatory', true)->pluck('id')->map(fn($id) => (string) $id)->values()->all()),
+                            addons: @js($addons->map(fn($a) => ['id' => $a->id, 'name' => $a->name, 'type' => $a->pricing_type, 'price' => (float) $a->price, 'is_mandatory' => (bool) $a->is_mandatory])),
                             get days() {
                                 const p = new Date(this.pickup);
                                 const r = new Date(this.ret);
@@ -202,19 +202,26 @@
 
                         @if($addons->isNotEmpty())
                             <div>
-                                <label class="block text-xs font-semibold text-gray-700 mb-2">Optional Add-ons</label>
+                                <label class="block text-xs font-semibold text-gray-700 mb-2">Add-ons &amp; Required Fees</label>
                                 <div class="space-y-2 max-h-64 overflow-y-auto pr-1">
                                     @foreach($addons as $addon)
-                                        <div x-data="{ openInfo: false }" class="rounded-xl border {{ $addon->is_insurance ? 'border-blue-200 bg-blue-50/40' : 'border-gray-200 hover:border-gray-300' }} p-2.5 text-xs">
-                                            <label class="flex items-center justify-between gap-3 cursor-pointer">
-                                                <span class="flex items-center gap-2.5">
-                                                    <input type="checkbox" name="addons[]" value="{{ $addon->id }}" x-model="selectedAddons" class="rounded border-gray-300 text-red-600 focus:ring-red-600">
+                                        <div x-data="{ openInfo: false }" class="rounded-xl border {{ $addon->is_mandatory ? 'border-red-200 bg-red-50/40' : ($addon->is_insurance ? 'border-blue-200 bg-blue-50/40' : 'border-gray-200 hover:border-gray-300') }} p-2.5 text-xs">
+                                            <label class="flex items-center justify-between gap-3 {{ $addon->is_mandatory ? 'cursor-default' : 'cursor-pointer' }}">
+                                                <span class="flex items-center gap-2.5 flex-wrap">
+                                                    @if($addon->is_mandatory)
+                                                        <input type="hidden" name="addons[]" value="{{ $addon->id }}">
+                                                        <input type="checkbox" checked disabled class="rounded border-red-300 text-red-600 opacity-80 cursor-not-allowed">
+                                                    @else
+                                                        <input type="checkbox" name="addons[]" value="{{ $addon->id }}" x-model="selectedAddons" class="rounded border-gray-300 text-red-600 focus:ring-red-600">
+                                                    @endif
                                                     <span class="font-semibold text-gray-900">{{ $addon->name }}</span>
-                                                    @if($addon->is_insurance)
+                                                    @if($addon->is_mandatory)
+                                                        <span class="px-1.5 py-0.5 rounded bg-red-100 text-red-700 text-[10px] font-bold">Required</span>
+                                                    @elseif($addon->is_insurance)
                                                         <span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 text-[10px] font-bold">Protection</span>
                                                     @endif
                                                 </span>
-                                                <span class="font-bold {{ $addon->is_insurance ? 'text-blue-700' : 'text-gray-700' }} shrink-0">{{ $addon->formatted_price }}</span>
+                                                <span class="font-bold {{ $addon->is_mandatory ? 'text-red-700' : ($addon->is_insurance ? 'text-blue-700' : 'text-gray-700') }} shrink-0">{{ $addon->formatted_price }}</span>
                                             </label>
                                             @if($addon->description)
                                                 <div class="mt-1.5 pl-6">

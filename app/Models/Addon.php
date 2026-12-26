@@ -12,17 +12,20 @@ class Addon extends Model
 
     protected $fillable = [
         'vehicle_id',
+        'applies_to_scope',
         'name',
         'description',
         'pricing_type',
         'price',
         'is_insurance',
+        'is_mandatory',
         'is_active',
     ];
 
     protected $casts = [
         'price' => 'decimal:2',
         'is_insurance' => 'boolean',
+        'is_mandatory' => 'boolean',
         'is_active' => 'boolean',
     ];
 
@@ -38,10 +41,26 @@ class Addon extends Model
 
     public function scopeForVehicle($query, Vehicle $vehicle)
     {
-        return $query->where(function ($q) use ($vehicle) {
-            $q->whereNull('vehicle_id')
-                ->orWhere('vehicle_id', $vehicle->id);
+        $allowedScopes = strtolower((string) $vehicle->category) === 'motorcycle'
+            ? ['all', 'motorcycle']
+            : ['all', 'four_wheels'];
+
+        return $query->where(function ($q) use ($vehicle, $allowedScopes) {
+            $q->where('vehicle_id', $vehicle->id)
+                ->orWhere(function ($global) use ($allowedScopes) {
+                    $global->whereNull('vehicle_id')
+                        ->whereIn('applies_to_scope', $allowedScopes);
+                });
         });
+    }
+
+    public function getScopeLabelAttribute(): string
+    {
+        return match ($this->applies_to_scope) {
+            'four_wheels' => '4-Wheels Only',
+            'motorcycle' => 'Motorcycles Only',
+            default => 'All Vehicles',
+        };
     }
 
     public function getFormattedPriceAttribute(): string

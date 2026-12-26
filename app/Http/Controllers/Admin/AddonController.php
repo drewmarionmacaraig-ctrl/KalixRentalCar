@@ -13,7 +13,10 @@ class AddonController extends Controller
 {
     public function index(Request $request): View
     {
-        $query = Addon::with('vehicle')->orderByDesc('is_insurance')->orderBy('name');
+        $query = Addon::with('vehicle')
+            ->orderByDesc('is_mandatory')
+            ->orderByDesc('is_insurance')
+            ->orderBy('name');
 
         if ($request->input('filter') === 'insurance') {
             $query->where('is_insurance', true);
@@ -31,7 +34,7 @@ class AddonController extends Controller
     public function create(): View
     {
         return view('admin.addons.form', [
-            'addon' => new Addon(['pricing_type' => 'per_day', 'is_active' => true]),
+            'addon' => new Addon(['pricing_type' => 'per_day', 'applies_to_scope' => 'all', 'is_active' => true]),
             'vehicles' => Vehicle::orderBy('name')->get(),
         ]);
     }
@@ -80,6 +83,7 @@ class AddonController extends Controller
     {
         $validated = $request->validate([
             'vehicle_id' => ['nullable', 'exists:vehicles,id'],
+            'applies_to_scope' => ['nullable', 'in:all,four_wheels,motorcycle'],
             'name' => ['required', 'string', 'max:120'],
             'description' => ['nullable', 'string', 'max:2000'],
             'pricing_type' => ['required', 'in:per_day,flat'],
@@ -87,7 +91,9 @@ class AddonController extends Controller
         ]);
 
         $validated['vehicle_id'] = ! empty($validated['vehicle_id']) ? $validated['vehicle_id'] : null;
+        $validated['applies_to_scope'] = $validated['applies_to_scope'] ?? 'all';
         $validated['is_insurance'] = $request->boolean('is_insurance');
+        $validated['is_mandatory'] = $request->boolean('is_mandatory');
         $validated['is_active'] = $request->boolean('is_active');
 
         return $validated;

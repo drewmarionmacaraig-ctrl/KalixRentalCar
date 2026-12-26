@@ -32,6 +32,7 @@ class BookingController extends Controller
     ): View {
         $addons = Addon::active()
             ->forVehicle($vehicle)
+            ->orderByDesc('is_mandatory')
             ->orderByDesc('is_insurance')
             ->orderBy('name')
             ->get();
@@ -47,9 +48,13 @@ class BookingController extends Controller
             $return = $pickup->copy()->addDay();
         }
 
+        $mandatoryAddonIds = $addons->where('is_mandatory', true)->pluck('id');
         $selectedAddonIds = collect((array) $request->input('addons', []))
             ->filter()
-            ->map(fn ($id) => (int) $id);
+            ->map(fn ($id) => (int) $id)
+            ->merge($mandatoryAddonIds)
+            ->unique()
+            ->values();
         $selectedAddons = $addons->whereIn('id', $selectedAddonIds);
 
         $defaultMethod = $paymentMethods->first()?->code ?? 'credit_card';
@@ -95,9 +100,9 @@ class BookingController extends Controller
             'contact_no' => ['required', 'string', 'max:40'],
             'email' => ['nullable', 'email', 'max:120'],
             'drivers_license_no' => ['required', 'string', 'max:60'],
-            'drivers_license_image' => ['required', 'image', 'max:5120'],
+            'drivers_license_image' => ['required', 'image', 'max:20480'],
             'government_id_no' => ['required', 'string', 'max:60'],
-            'government_id_image' => ['required', 'image', 'max:5120'],
+            'government_id_image' => ['required', 'image', 'max:20480'],
             'primary_driver_name' => ['nullable', 'string', 'max:120'],
             'primary_driver_license' => ['nullable', 'string', 'max:60'],
             'additional_driver_name' => ['nullable', 'string', 'max:120'],
@@ -116,8 +121,19 @@ class BookingController extends Controller
         $pickup = Carbon::parse($validated['pickup_datetime']);
         $return = Carbon::parse($validated['return_datetime']);
 
-        $selectedAddons = ! empty($validated['addons'])
-            ? Addon::whereIn('id', $validated['addons'])->active()->forVehicle($vehicle)->get()
+        $mandatoryAddonIds = Addon::active()
+            ->forVehicle($vehicle)
+            ->where('is_mandatory', true)
+            ->pluck('id');
+
+        $requestedAddonIds = collect($validated['addons'] ?? [])
+            ->map(fn ($id) => (int) $id)
+            ->merge($mandatoryAddonIds)
+            ->unique()
+            ->values();
+
+        $selectedAddons = $requestedAddonIds->isNotEmpty()
+            ? Addon::whereIn('id', $requestedAddonIds)->active()->forVehicle($vehicle)->get()
             : collect();
 
         $settings = PaymentSetting::current();
@@ -209,9 +225,13 @@ class BookingController extends Controller
         }
 
         if (! $booking) {
+            $errorMsg = $vehicle->fresh()?->status === 'maintenance'
+                ? 'This vehicle is currently under maintenance. Please choose another vehicle.'
+                : 'This vehicle is already booked or unavailable for the selected dates. Please choose different dates or another vehicle.';
+
             return back()
                 ->withInput()
-                ->withErrors(['pickup_datetime' => 'This vehicle is already booked or unavailable for the selected dates. Please choose different dates or another vehicle.']);
+                ->withErrors(['pickup_datetime' => $errorMsg]);
         }
 
         $telegram->notifyBookingCreated($booking);
@@ -269,7 +289,7 @@ class BookingController extends Controller
                 ->withErrors(['agree_terms' => 'Please review and accept the rental agreement first.']);
         }
 
-        $booking->load(['vehicle', 'addons']);
+        $booking->load(['vehicle', 'addons', 'payments']);
         $settings = PaymentSetting::current();
         $method = PaymentMethod::where('code', $booking->payment_method)->first();
 
@@ -311,9 +331,12 @@ class BookingController extends Controller
                     return 'invalid_status';
                 }
 
-                $lockedVehicle = Vehicle::where('id', $lockedBooking->vehicle_id)->lockForUpdate()->firstOrFail();
+                $lockedVehicle = Vehicle::withTrashed()
+                    ->where('id', $lockedBooking->vehicle_id)
+                    ->lockForUpdate()
+                    ->first();
 
-                if (! $availabilityService->isVehicleAvailable(
+                if (! $lockedVehicle || $lockedVehicle->trashed() || ! $availabilityService->isVehicleAvailable(
                     $lockedVehicle,
                     $lockedBooking->pickup_datetime,
                     $lockedBooking->return_datetime,

@@ -75,6 +75,7 @@ class CatalogController extends Controller
         $vehicle->load('images');
         $addons = Addon::active()
             ->forVehicle($vehicle)
+            ->orderByDesc('is_mandatory')
             ->orderByDesc('is_insurance')
             ->orderBy('name')
             ->get();

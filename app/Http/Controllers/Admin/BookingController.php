@@ -52,8 +52,12 @@ class BookingController extends Controller
         ]);
     }
 
-    public function approvePayment(Booking $booking, BookingPayment $payment, TelegramNotifier $telegram): RedirectResponse
-    {
+    public function approvePayment(
+        Booking $booking,
+        BookingPayment $payment,
+        AvailabilityService $availabilityService,
+        TelegramNotifier $telegram
+    ): RedirectResponse {
         abort_unless($payment->booking_id === $booking->id, 404);
 
         if ($payment->status !== 'pending') {
@@ -64,16 +68,60 @@ class BookingController extends Controller
             return back()->withErrors(['payment' => 'This booking can no longer be confirmed from its current status.']);
         }
 
-        $payment->update([
-            'status' => 'verified',
-            'verified_by' => Auth::id(),
-            'verified_at' => now(),
-            'rejection_reason' => null,
-        ]);
+        $outcome = DB::transaction(function () use ($booking, $payment, $availabilityService) {
+            $lockedBooking = Booking::where('id', $booking->id)->lockForUpdate()->firstOrFail();
+            $lockedPayment = BookingPayment::where('id', $payment->id)->lockForUpdate()->firstOrFail();
 
-        $booking->update(['status' => 'confirmed']);
+            if ($lockedPayment->status !== 'pending') {
+                return 'not_pending';
+            }
 
-        $telegram->notifyBookingStatusUpdated($booking, 'Payment Verified & Booking Confirmed');
+            if (! in_array($lockedBooking->status, ['pending_payment', 'payment_submitted'], true)) {
+                return 'invalid_booking_status';
+            }
+
+            $lockedVehicle = Vehicle::withTrashed()
+                ->where('id', $lockedBooking->vehicle_id)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $lockedVehicle || $lockedVehicle->trashed()) {
+                return 'vehicle_removed';
+            }
+
+            if (! $availabilityService->isVehicleAvailable(
+                $lockedVehicle,
+                $lockedBooking->pickup_datetime,
+                $lockedBooking->return_datetime,
+                $lockedBooking->id
+            )) {
+                return 'unavailable';
+            }
+
+            $lockedPayment->update([
+                'status' => 'verified',
+                'verified_by' => Auth::id(),
+                'verified_at' => now(),
+                'rejection_reason' => null,
+            ]);
+
+            $lockedBooking->update(['status' => 'confirmed']);
+
+            return 'approved';
+        });
+
+        if ($outcome !== 'approved') {
+            $msg = match ($outcome) {
+                'vehicle_removed' => 'Cannot confirm this booking because the assigned vehicle was removed.',
+                'unavailable' => 'Cannot confirm this booking: all units for this vehicle are already booked or under maintenance for the selected dates.',
+                'not_pending' => 'Only pending payment proofs can be approved.',
+                default => 'This booking can no longer be confirmed from its current status.',
+            };
+
+            return back()->withErrors(['payment' => $msg]);
+        }
+
+        $telegram->notifyBookingStatusUpdated($booking->fresh(), 'Payment Verified & Booking Confirmed');
 
         return back()->with('success', 'Payment verified and booking confirmed.');
     }
@@ -209,9 +257,9 @@ class BookingController extends Controller
         abort(404);
     }
 
-    private function syncVehicleStatus(\App\Models\Vehicle $vehicle): void
+    private function syncVehicleStatus(?\App\Models\Vehicle $vehicle): void
     {
-        if ($vehicle->status === 'maintenance') {
+        if (! $vehicle || $vehicle->status === 'maintenance') {
             return;
         }
 
@@ -288,7 +336,7 @@ class BookingController extends Controller
         $addedAmount = round($extraDays * $ratePerDay, 2);
 
         $conflict = DB::transaction(function () use ($booking, $newReturn, $extraDays, $ratePerDay, $addedAmount, $validated, $availabilityService) {
-            $lockedVehicle = Vehicle::where('id', $booking->vehicle_id)->lockForUpdate()->firstOrFail();
+            $lockedVehicle = Vehicle::withTrashed()->where('id', $booking->vehicle_id)->lockForUpdate()->firstOrFail();
 
             $conflict = $availabilityService->findConflictingBooking(
                 $lockedVehicle,

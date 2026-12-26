@@ -126,11 +126,14 @@ class TelegramNotifier
      */
     public function notifyPaymentSubmitted(Booking $booking, BookingPayment $payment): void
     {
+        $sentTo = $payment->payment_method_label
+            . ($payment->sent_to_details ? ' (' . $payment->sent_to_details . ')' : '');
+
         $lines = array_merge(
             ['💳 <b>Payment Proof Uploaded</b>', ''],
             $this->bookingLines($booking),
             [
-                '<b>Method:</b> ' . e(strtoupper(str_replace('_', ' ', $payment->payment_method))),
+                '<b>Sent To:</b> ' . e($sentTo),
                 '<b>Amount Submitted:</b> ₱' . number_format((float) $payment->amount, 2),
                 '<b>Reference No.:</b> <code>' . e($payment->reference_number) . '</code>',
                 '⏳ <i>Ready for Admin verification</i>',

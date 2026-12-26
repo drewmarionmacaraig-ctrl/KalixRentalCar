@@ -411,7 +411,8 @@ class KalixRentalFlowTest extends TestCase
         ]);
 
         $booking = Booking::where('renter_name', 'Maria Client')->firstOrFail();
-        $this->assertEquals(1000.00, (float) $booking->addons_amount);
+        // 1000.00 (Wigo insurance 2d) + 300.00 (mandatory 4-wheel Carwash) + 500.00 (mandatory Delivery)
+        $this->assertEquals(1800.00, (float) $booking->addons_amount);
         $this->assertTrue($booking->hasPremiumInsurance());
 
         // Contract page & PDF include the 20% downtime insurance clause
@@ -440,7 +441,8 @@ class KalixRentalFlowTest extends TestCase
         ]);
 
         $crossBooking = Booking::where('renter_name', 'Cross Check')->firstOrFail();
-        $this->assertEquals(0.0, (float) $crossBooking->addons_amount);
+        // Wigo insurance ignored; only mandatory 4-wheel Carwash (300) + Delivery (500) apply
+        $this->assertEquals(800.0, (float) $crossBooking->addons_amount);
         $this->assertFalse($crossBooking->hasPremiumInsurance());
 
         // Admin can delete add-on without breaking existing bookings
@@ -941,5 +943,170 @@ class KalixRentalFlowTest extends TestCase
             'email' => 'admin@kalixrental.ph',
             'password' => 'KalixSecure2026!',
         ])->assertSessionHasErrors('email');
+    }
+
+    public function test_mandatory_addons_payment_details_and_admin_approval_race_guards(): void
+    {
+        $this->seed();
+        Storage::fake('local');
+
+        $admin = User::firstOrFail();
+
+        // 1. Admin edits Delivery Fee rate to 650; verify Motorcycle gets ONLY Delivery (650) while 4-Wheel gets Carwash (300) + Delivery (650) = 950
+        $deliveryAddon = Addon::where('is_mandatory', true)->where('applies_to_scope', 'all')->firstOrFail();
+        $this->actingAs($admin)->put(route('admin.addons.update', $deliveryAddon), [
+            'applies_to_scope' => 'all',
+            'name' => $deliveryAddon->name,
+            'description' => $deliveryAddon->description,
+            'pricing_type' => 'flat',
+            'price' => 650,
+            'is_mandatory' => '1',
+            'is_active' => '1',
+        ])->assertRedirect(route('admin.addons.index'));
+
+        $moto = Vehicle::where('category', 'Motorcycle')->firstOrFail();
+        $car = Vehicle::where('name', 'BYD SEAL 5 w sunroof')->firstOrFail(); // 1-unit 4-wheel car
+
+        $pickup = now()->addDays(20)->setTime(9, 0)->format('Y-m-d\TH:i');
+        $return = now()->addDays(22)->setTime(9, 0)->format('Y-m-d\TH:i');
+
+        // Motorcycle booking omitting addons[] still enforces mandatory Delivery (650) and excludes 4-wheel Carwash
+        $this->post(route('booking.checkout.store', $moto), [
+            'renter_name' => 'Moto Rider',
+            'contact_no' => '0917-111-2222',
+            'drivers_license_no' => 'DL-MOTO',
+            'drivers_license_image' => UploadedFile::fake()->image('dl.jpg'),
+            'government_id_no' => 'ID-MOTO',
+            'government_id_image' => UploadedFile::fake()->image('id.jpg'),
+            'pickup_datetime' => $pickup,
+            'return_datetime' => $return,
+            'pickup_location' => 'PPS',
+            'return_location' => 'PPS',
+            'payment_option' => 'down_payment',
+            'payment_method' => 'gcash',
+        ]);
+
+        $motoBooking = Booking::where('renter_name', 'Moto Rider')->firstOrFail();
+        $this->assertEquals(650.00, (float) $motoBooking->addons_amount);
+
+        // 4-wheel booking omitting addons[] enforces BOTH Carwash (300) + Delivery (650) = 950
+        $this->post(route('booking.checkout.store', $car), [
+            'renter_name' => 'Car Renter A',
+            'contact_no' => '0917-333-4444',
+            'drivers_license_no' => 'DL-CARA',
+            'drivers_license_image' => UploadedFile::fake()->image('dl-a.jpg'),
+            'government_id_no' => 'ID-CARA',
+            'government_id_image' => UploadedFile::fake()->image('id-a.jpg'),
+            'pickup_datetime' => $pickup,
+            'return_datetime' => $return,
+            'pickup_location' => 'PPS',
+            'return_location' => 'PPS',
+            'payment_option' => 'down_payment',
+            'payment_method' => 'gcash',
+        ]);
+
+        $bookingA = Booking::where('renter_name', 'Car Renter A')->firstOrFail();
+        $this->assertEquals(950.00, (float) $bookingA->addons_amount);
+
+        // 2. Sign contract & submit payment proof, verify "Sent To" details show on Confirmation & Admin
+        $this->post(route('booking.contract.accept', $bookingA), [
+            'agree_terms' => '1',
+            'contract_signature_name' => 'Car Renter A',
+        ])->assertRedirect(route('booking.payment', $bookingA));
+
+        $this->post(route('booking.payment.submit', $bookingA), [
+            'reference_number' => 'GCASH-778899',
+            'proof_image' => UploadedFile::fake()->image('proof-a.jpg'),
+        ])->assertRedirect(route('booking.confirmation', $bookingA));
+
+        $this->get(route('booking.confirmation', $bookingA))
+            ->assertOk()
+            ->assertSee('GCash')
+            ->assertSee('0907-883-8861')
+            ->assertSee('GCASH-778899');
+
+        $this->actingAs($admin)->get(route('admin.bookings.show', $bookingA))
+            ->assertOk()
+            ->assertSee('Sent To:')
+            ->assertSee('GCash')
+            ->assertSee('0907-883-8861');
+
+        // 3. Rejecting proof shows clear recovery state on confirmation & payment pages, and prevents double-confirming 1-unit car
+        $paymentA = $bookingA->payments()->firstOrFail();
+        $this->actingAs($admin)->post(route('admin.bookings.payments.reject', [$bookingA, $paymentA]), [
+            'rejection_reason' => 'Screenshot blurry, please re-upload.',
+        ])->assertSessionHas('success');
+
+        $this->get(route('booking.confirmation', $bookingA->fresh()))
+            ->assertOk()
+            ->assertSee('Payment proof required')
+            ->assertSee('Screenshot blurry, please re-upload.')
+            ->assertSee('Upload Payment Proof Now');
+
+        $this->get(route('booking.payment', $bookingA->fresh()))
+            ->assertOk()
+            ->assertSee('Screenshot blurry, please re-upload.');
+
+        // If another booking now occupies the 1-unit BYD Seal 5, approving an unverified payment on bookingA is blocked
+        $pendingPaymentA = $bookingA->payments()->create([
+            'payment_type' => 'down_payment',
+            'payment_method' => 'gcash',
+            'amount' => $bookingA->amount_due_now,
+            'reference_number' => 'LATE-REF',
+            'proof_image_path' => 'payment-proofs/fake.jpg',
+            'status' => 'pending',
+        ]);
+
+        Booking::create([
+            'booking_code' => Booking::generateCode(),
+            'vehicle_id' => $car->id,
+            'renter_name' => 'Confirmed Winner',
+            'contact_no' => '0917-555-6666',
+            'drivers_license_no' => 'DL-WIN',
+            'government_id_no' => 'ID-WIN',
+            'primary_driver_name' => 'Confirmed Winner',
+            'primary_driver_license' => 'DL-WIN',
+            'pickup_datetime' => $pickup,
+            'return_datetime' => $return,
+            'pickup_location' => 'PPS',
+            'return_location' => 'PPS',
+            'daily_rate_snapshot' => $car->daily_rate,
+            'total_days' => 2,
+            'base_amount' => 5600,
+            'addons_amount' => 950,
+            'processing_fee' => 0,
+            'total_amount' => 6550,
+            'down_payment_amount' => 3275,
+            'remaining_balance' => 3275,
+            'payment_option' => 'down_payment',
+            'payment_method' => 'gcash',
+            'status' => 'confirmed',
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('admin.bookings.payments.approve', [$bookingA, $pendingPaymentA]))
+            ->assertSessionHasErrors('payment');
+
+        $this->assertNotEquals('confirmed', $bookingA->fresh()->status);
+
+        // 4. Cannot disable all payment methods when Credit Card is also disabled
+        $methodsPayload = [];
+        foreach (\App\Models\PaymentMethod::all() as $pm) {
+            $methodsPayload[$pm->id] = [
+                'name' => $pm->name,
+                'account_name' => $pm->account_name,
+                'account_number' => $pm->account_number,
+                'instructions' => $pm->instructions,
+                // is_enabled omitted (disabled)
+            ];
+        }
+
+        $this->actingAs($admin)->put(route('admin.payment-settings.update'), [
+            'credit_card_fee_percentage' => 6,
+            'down_payment_type' => 'percentage',
+            'down_payment_percentage' => 50,
+            'down_payment_fixed_amount' => 5000,
+            'methods' => $methodsPayload,
+        ])->assertSessionHasErrors('methods');
     }
 }

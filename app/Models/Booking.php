@@ -142,4 +142,38 @@ class Booking extends Model
             default => ucfirst($this->status),
         };
     }
+
+    public function resolvedPaymentMethod(): ?PaymentMethod
+    {
+        if (! $this->payment_method || $this->payment_method === 'credit_card') {
+            return null;
+        }
+
+        return PaymentMethod::where('code', $this->payment_method)->first();
+    }
+
+    public function getPaymentMethodLabelAttribute(): string
+    {
+        if ($this->payment_method === 'credit_card') {
+            return 'Credit Card';
+        }
+
+        return $this->resolvedPaymentMethod()?->name
+            ?? strtoupper(str_replace('_', ' ', (string) $this->payment_method));
+    }
+
+    public function getPaymentMethodAccountSummaryAttribute(): ?string
+    {
+        $method = $this->resolvedPaymentMethod();
+        if (! $method) {
+            return null;
+        }
+
+        $parts = array_filter([
+            $method->account_name,
+            $method->account_number,
+        ]);
+
+        return $parts ? implode(' • ', $parts) : null;
+    }
 }

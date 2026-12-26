@@ -73,10 +73,21 @@ class DatabaseSeeder extends Seeder
                     'is_active' => true,
                 ],
                 [
+                    'name' => 'Carwash Fee',
+                    'description' => 'Mandatory standard carwash fee for 4-wheel vehicles upon return.',
+                    'pricing_type' => 'flat',
+                    'price' => 300.00,
+                    'applies_to_scope' => 'four_wheels',
+                    'is_mandatory' => true,
+                    'is_active' => true,
+                ],
+                [
                     'name' => 'Airport / Hotel Delivery & Pickup',
-                    'description' => 'Convenient vehicle drop-off and pickup within Puerto Princesa City proper.',
+                    'description' => 'Mandatory vehicle drop-off and pickup within Puerto Princesa City proper (editable in Admin).',
                     'pricing_type' => 'flat',
                     'price' => 500.00,
+                    'applies_to_scope' => 'all',
+                    'is_mandatory' => true,
                     'is_active' => true,
                 ],
                 [

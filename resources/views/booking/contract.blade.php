@@ -40,6 +40,10 @@
                                 <div><span class="text-gray-500">Return Location:</span> <strong>{{ $booking->return_location }}</strong></div>
                                 <div><span class="text-gray-500">Route / Intended Use:</span> <strong>{{ $booking->route_intended_use ?? 'Palawan' }}</strong></div>
                                 <div><span class="text-gray-500">Total Rental Rate:</span> <strong>₱{{ number_format((float) $booking->total_amount, 2) }}</strong></div>
+                                <div class="sm:col-span-2">
+                                    <span class="text-gray-500">Payment Option &amp; Method:</span>
+                                    <strong>{{ $booking->payment_option === 'full' ? 'Full Payment' : 'Down Payment' }} via {{ $booking->payment_method_label }}@if($booking->payment_method_account_summary) ({{ $booking->payment_method_account_summary }})@endif</strong>
+                                </div>
                                 @if($booking->addons->isNotEmpty())
                                     <div class="sm:col-span-2">
                                         <span class="text-gray-500">Selected Add-ons:</span>

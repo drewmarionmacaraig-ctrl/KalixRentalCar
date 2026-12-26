@@ -39,8 +39,11 @@
                     @forelse($addons as $addon)
                         <tr class="hover:bg-gray-50">
                             <td class="px-5 py-3">
-                                <div class="flex items-center gap-2">
+                                <div class="flex items-center gap-2 flex-wrap">
                                     <span class="font-bold text-gray-950">{{ $addon->name }}</span>
+                                    @if($addon->is_mandatory)
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-red-700 border border-red-200">Mandatory</span>
+                                    @endif
                                     @if($addon->is_insurance)
                                         <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">Insurance</span>
                                     @endif
@@ -56,7 +59,7 @@
                                     </span>
                                 @else
                                     <span class="px-2.5 py-1 rounded-lg bg-gray-100 text-gray-700 font-semibold">
-                                        All Vehicles
+                                        {{ $addon->scope_label }}
                                     </span>
                                 @endif
                             </td>

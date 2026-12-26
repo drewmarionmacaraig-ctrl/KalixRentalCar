@@ -26,6 +26,15 @@
             <span>Duration</span>
             <span class="font-semibold text-gray-900">{{ $booking->total_days }} day(s)</span>
         </div>
+        <div class="flex justify-between gap-2">
+            <span>Payment Method</span>
+            <span class="font-semibold text-gray-900 text-right">
+                {{ $booking->payment_method_label }}
+                @if($booking->payment_method_account_summary)
+                    <span class="block text-[11px] font-normal text-gray-500">{{ $booking->payment_method_account_summary }}</span>
+                @endif
+            </span>
+        </div>
     </div>
 
     <div class="space-y-2 text-sm">
